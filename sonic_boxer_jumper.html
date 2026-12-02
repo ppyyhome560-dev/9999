@@ -1,0 +1,2887 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>聲波衝刺：聲控拳擊賽博版 (Sonic Boxer & Jumper)</title>
+    <!-- 引入 Tailwind CSS 以快速建構響應式現代化介面 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts 繁體中文思源黑體與科技感英文字體 -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+    <style>
+        /* 自訂樣式與霓虹發光特效 */
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #060812;
+            color: #ffffff;
+            font-family: 'Noto Sans TC', sans-serif;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+        .font-tech {
+            font-family: 'Orbitron', 'Noto Sans TC', sans-serif;
+        }
+        .neon-text-cyan {
+            text-shadow: 0 0 8px rgba(0, 243, 255, 0.85), 0 0 22px rgba(0, 243, 255, 0.5);
+        }
+        .neon-text-pink {
+            text-shadow: 0 0 8px rgba(255, 0, 127, 0.85), 0 0 22px rgba(255, 0, 127, 0.5);
+        }
+        .btn-neon {
+            background: linear-gradient(135deg, #00f3ff 0%, #0066ff 100%);
+            box-shadow: 0 0 18px rgba(0, 243, 255, 0.55);
+            transition: all 0.2s ease;
+        }
+        .btn-neon:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0 28px rgba(0, 243, 255, 0.95);
+        }
+        .btn-neon:active {
+            transform: translateY(1px);
+        }
+        .btn-pink {
+            background: linear-gradient(135deg, #ff007f 0%, #7928ca 100%);
+            box-shadow: 0 0 18px rgba(255, 0, 127, 0.55);
+            transition: all 0.2s ease;
+        }
+        .btn-pink:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0 28px rgba(255, 0, 127, 0.95);
+        }
+        /* 自訂滑桿樣式 */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 15px;
+            width: 15px;
+            border-radius: 50%;
+            background: #00f3ff;
+            cursor: pointer;
+            margin-top: -5px;
+            box-shadow: 0 0 10px #00f3ff;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 5px;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 3px;
+        }
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        /* 拖曳上傳區高亮 */
+        .drop-active {
+            border-color: #00f3ff !important;
+            background-color: rgba(0, 243, 255, 0.15) !important;
+            transform: scale(1.02);
+        }
+        .mode-pill-active {
+            background: linear-gradient(135deg, rgba(0, 243, 255, 0.25), rgba(255, 0, 127, 0.25));
+            border-color: #00f3ff;
+            color: #ffffff;
+            box-shadow: 0 0 16px rgba(0, 243, 255, 0.3);
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- 頂部狀態與快速換裝按鈕列 (HUD) -->
+    <header class="absolute top-0 left-0 right-0 z-10 p-2.5 md:p-4 flex flex-wrap justify-between items-start pointer-events-none gap-2.5">
+        <!-- 左側：跑酷模式 HUD -->
+        <div id="runner-hud-left" class="flex flex-col gap-2 pointer-events-auto">
+            <div class="bg-slate-900/85 backdrop-blur-md border border-cyan-500/35 rounded-2xl px-3.5 py-2 shadow-lg flex items-center gap-3.5">
+                <div>
+                    <div class="text-[10px] text-cyan-400 font-bold tracking-wider">目前分數</div>
+                    <div id="score-display" class="text-xl md:text-3xl font-black font-tech text-white neon-text-cyan">0</div>
+                </div>
+                <div class="h-7 w-[1px] bg-slate-700"></div>
+                <div>
+                    <div class="text-[10px] text-pink-400 font-bold tracking-wider">最高紀錄</div>
+                    <div id="highscore-display" class="text-lg md:text-2xl font-bold font-tech text-pink-300">0</div>
+                </div>
+                <div class="h-7 w-[1px] bg-slate-700"></div>
+                <div>
+                    <div class="text-[10px] text-amber-400 font-bold tracking-wider">COMBO</div>
+                    <div id="combo-display" class="text-lg md:text-2xl font-black font-tech text-amber-300">x1</div>
+                </div>
+            </div>
+
+            <!-- 聲波衝刺能量條 & 道具狀態列 -->
+            <div class="bg-slate-900/85 backdrop-blur-md border border-slate-700/80 rounded-xl px-3 py-1.5 shadow-lg flex items-center gap-3">
+                <div class="flex-1">
+                    <div class="flex justify-between text-[10px] font-bold mb-1">
+                        <span class="text-pink-400">⚡ 聲波衝刺能量 (大喊破牆)</span>
+                        <span id="energy-text" class="font-tech text-cyan-300">100%</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+                        <div id="energy-bar" class="h-full w-full bg-gradient-to-r from-cyan-400 via-purple-500 to-pink-500 transition-all duration-100"></div>
+                    </div>
+                </div>
+                <div id="powerup-badges" class="flex items-center gap-1.5"></div>
+            </div>
+        </div>
+
+        <!-- 左側：拳擊對戰模式 HUD -->
+        <div id="boxing-hud-top" class="hidden flex-1 max-w-4xl mx-auto bg-slate-900/90 backdrop-blur-md border border-cyan-500/35 rounded-2xl px-4 py-2.5 shadow-2xl pointer-events-auto">
+            <div class="grid grid-cols-11 items-center gap-2 md:gap-4">
+                <!-- 玩家血量與暈眩架勢 -->
+                <div class="col-span-5">
+                    <div class="flex justify-between items-baseline mb-1">
+                        <span id="boxer-player-label" class="text-xs md:text-sm font-black text-cyan-300 truncate">玩家格鬥家</span>
+                        <span id="boxer-player-hp-text" class="text-[11px] font-tech text-white">100 / 100</span>
+                    </div>
+                    <div class="w-full h-3.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700 mb-1.5">
+                        <div id="boxer-player-hp-bar" class="h-full w-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all duration-100"></div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-[10px] text-amber-300 font-bold whitespace-nowrap">共鳴超載</span>
+                        <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+                            <div id="boxer-resonance-bar" class="h-full w-0 bg-gradient-to-r from-amber-400 via-pink-500 to-cyan-300 transition-all duration-100"></div>
+                        </div>
+                        <span id="boxer-resonance-text" class="text-[10px] font-tech text-amber-300">0%</span>
+                    </div>
+                </div>
+
+                <!-- 中央回合、連擊與出拳 POWER 顯示 -->
+                <div class="col-span-1 flex flex-col items-center justify-center text-center">
+                    <span id="boxer-round-badge" class="text-[10px] font-tech px-2 py-0.5 rounded-full bg-pink-500/20 border border-pink-500/40 text-pink-300 font-bold">R1</span>
+                    <div id="boxer-combo-badge" class="text-xs md:text-sm font-black font-tech text-amber-300 mt-0.5">0 HIT</div>
+                    <div id="boxer-power-readout" class="text-[10px] font-tech text-cyan-300 mt-0.5">PWR 0</div>
+                </div>
+
+                <!-- 敵方格鬥家血量與暈眩架勢 -->
+                <div class="col-span-5">
+                    <div class="flex justify-between items-baseline mb-1">
+                        <span id="boxer-enemy-hp-text" class="text-[11px] font-tech text-white">120 / 120</span>
+                        <span id="boxer-enemy-name" class="text-xs md:text-sm font-black text-pink-400 truncate">街頭速拳手</span>
+                    </div>
+                    <div class="w-full h-3.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700 mb-1.5">
+                        <div id="boxer-enemy-hp-bar" class="h-full w-full bg-gradient-to-l from-pink-500 to-rose-400 transition-all duration-100 ml-auto"></div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span id="boxer-enemy-stagger-text" class="text-[10px] font-tech text-purple-300">0%</span>
+                        <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+                            <div id="boxer-enemy-stagger-bar" class="h-full w-0 bg-gradient-to-l from-purple-400 to-amber-300 transition-all duration-100 ml-auto"></div>
+                        </div>
+                        <span class="text-[10px] text-purple-300 font-bold whitespace-nowrap">破防暈眩</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右側：快捷更換角色照片按鈕、模式切換與區域標籤 -->
+        <div class="flex items-center gap-2 pointer-events-auto">
+            <span id="biome-badge" class="hidden sm:inline-block text-xs px-3 py-1.5 rounded-xl bg-slate-900/85 backdrop-blur-md text-cyan-300 border border-cyan-500/35 font-bold shadow-lg">
+                🌃 賽博夜城
+            </span>
+            <button id="btn-toggle-mode-hud" type="button" class="bg-slate-900/85 hover:bg-slate-800 backdrop-blur-md border border-cyan-500/45 rounded-2xl px-3 py-2 shadow-lg text-xs font-bold text-cyan-200 cursor-pointer transition">
+                🥊 切換拳擊/跑酷
+            </button>
+            <button id="btn-open-avatar-hud" type="button" class="bg-slate-900/85 hover:bg-slate-800 backdrop-blur-md border border-pink-500/45 rounded-2xl px-3 py-2 shadow-lg flex items-center gap-2 cursor-pointer transition group">
+                <img id="hud-avatar-thumb" src="" alt="角色頭像" class="w-7 h-7 rounded-full object-cover border border-cyan-400 bg-slate-800">
+                <span class="text-xs font-bold text-pink-300 group-hover:text-white">更換照片</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- 遊戲主畫布 -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- 左下角：麥克風即時音量計與聲控招式/三段觸發門檻儀表板 -->
+    <div class="fixed bottom-3 left-3 z-10 bg-slate-900/85 backdrop-blur-md border border-purple-500/40 rounded-2xl p-2.5 md:px-3.5 shadow-xl w-64 sm:w-80 pointer-events-auto">
+        <div class="flex justify-between items-center mb-1">
+            <span id="mic-status-badge" class="text-[11px] font-bold flex items-center gap-1.5 text-amber-400">
+                <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                尚未開啟麥克風
+            </span>
+            <span id="volume-percent" class="text-xs font-tech text-cyan-300">0%</span>
+        </div>
+
+        <!-- 即時聲波三區段進度條 -->
+        <div class="relative w-full h-3.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700 mb-1">
+            <div id="volume-bar" class="h-full w-0 bg-gradient-to-r from-emerald-400 via-cyan-400 to-pink-500 transition-all duration-75"></div>
+            <div id="walk-marker" class="absolute top-0 bottom-0 w-0.5 bg-emerald-300 z-10" style="left: 14%;" title="輕聲/微震直拳門檻"></div>
+            <div id="jump-marker" class="absolute top-0 bottom-0 w-0.5 bg-cyan-300 shadow-[0_0_6px_#00f3ff] z-10" style="left: 38%;" title="中聲跳躍/重砲勾拳門檻"></div>
+            <div id="blast-marker" class="absolute top-0 bottom-0 w-1 bg-pink-500 shadow-[0_0_8px_#ff007f] z-10" style="left: 72%;" title="大喊衝刺/聲波爆拳門檻"></div>
+        </div>
+
+        <div id="mic-legend-runner" class="flex justify-between text-[9px] text-slate-400 mb-1.5 px-0.5">
+            <span>🤫靜止</span>
+            <span class="text-emerald-300">🗣️前進</span>
+            <span class="text-cyan-300">🎵跳躍</span>
+            <span class="text-pink-400 font-bold">📢破牆衝刺</span>
+        </div>
+
+        <div id="mic-legend-boxing" class="hidden justify-between text-[9px] text-slate-400 mb-1.5 px-0.5">
+            <span>🤫守勢</span>
+            <span class="text-emerald-300">🗣️微震直拳</span>
+            <span class="text-cyan-300">🎵重砲勾拳</span>
+            <span class="text-pink-400 font-bold">📢聲波爆拳</span>
+        </div>
+
+        <!-- 靈敏度調整滑桿 -->
+        <div class="flex items-center gap-2">
+            <label for="sensitivity-slider" class="text-[10px] text-slate-300 whitespace-nowrap">收音門檻:</label>
+            <input type="range" id="sensitivity-slider" min="20" max="80" value="42" class="w-full">
+        </div>
+    </div>
+
+    <!-- 右下角輔助操作提示（含拳擊測試鍵與觸控快捷鍵） -->
+    <div id="fallback-hint" class="hidden md:flex fixed bottom-3 right-3 z-10 bg-slate-900/85 backdrop-blur border border-slate-700/80 px-3.5 py-2 rounded-xl text-[11px] text-slate-300 pointer-events-auto shadow-lg flex-col items-end gap-1.5">
+        <div id="hint-text-runner">💡 空白鍵/點擊：短按前進、按住跳躍 ｜ Shift/右鍵/雙擊：聲波破牆衝刺</div>
+        <div id="hint-text-boxing" class="hidden">🥊 聲量決定出拳 Power！鍵盤測試：A/D 或 ←/→ 閃避、S/↓ 格擋(反震)、J 輕拳、K 重拳、L 聲波爆拳</div>
+        <div id="boxing-touch-bar" class="hidden flex items-center gap-1.5 pt-0.5">
+            <button id="btn-touch-dodge-l" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold text-cyan-200 cursor-pointer">◀ 閃避</button>
+            <button id="btn-touch-guard" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-amber-500/50 text-[10px] font-bold text-amber-200 cursor-pointer">🛡️ 格擋</button>
+            <button id="btn-touch-dodge-r" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold text-cyan-200 cursor-pointer">閃避 ▶</button>
+            <button id="btn-touch-jab" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/50 text-[10px] font-bold text-emerald-200 cursor-pointer">👊 直拳</button>
+            <button id="btn-touch-hook" type="button" class="px-2.5 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 text-[10px] font-bold text-cyan-200 cursor-pointer">💥 重拳</button>
+            <button id="btn-touch-sonic" type="button" class="px-2.5 py-1 rounded-lg bg-pink-500/25 hover:bg-pink-500/40 border border-pink-400/60 text-[10px] font-bold text-pink-200 cursor-pointer">🌊 爆拳</button>
+        </div>
+    </div>
+
+    <!-- 隱藏的檔案上傳 Input -->
+    <input type="file" id="avatar-file-input" accept="image/png, image/jpeg, image/gif, image/webp" class="hidden">
+
+    <!-- 開始畫面 / 模式選擇、角色外觀與麥克風設定遮罩 -->
+    <div id="start-modal" class="absolute inset-0 z-20 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 md:p-4 overflow-y-auto">
+        <div class="bg-slate-900 border border-cyan-500/40 rounded-3xl max-w-3xl w-full p-5 md:p-7 text-center shadow-[0_0_60px_rgba(0,243,255,0.18)] my-auto">
+            <div class="inline-block px-3 py-0.5 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-[11px] font-bold mb-1.5">
+                聲控拳擊對戰 × 跑酷 Boss 遭遇 × 自訂照片 × 平行光與接地雙重影子
+            </div>
+            <h1 class="text-2xl md:text-4xl font-black tracking-tight mb-0.5 neon-text-cyan">
+                聲波衝刺：聲控拳擊賽博版
+            </h1>
+            <p class="text-[11px] text-cyan-200/75 font-tech mb-4">SONIC BOXER & JUMPER : VOICE POWER EDITION</p>
+
+            <!-- 模式選擇列 -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-4 text-left">
+                <button id="btn-select-mode-boxing" type="button" class="mode-pill-active p-3 rounded-2xl border border-cyan-400 bg-slate-800/80 cursor-pointer transition flex items-center gap-3">
+                    <span class="text-2xl">🥊</span>
+                    <div>
+                        <div class="text-xs md:text-sm font-black text-white">1v1 聲控拳擊擂台</div>
+                        <div class="text-[10px] text-cyan-200/80">聲音大小決定出拳 Power、震碎防禦、格擋反震與連擊挑戰三名格鬥高手</div>
+                    </div>
+                </button>
+                <button id="btn-select-mode-runner" type="button" class="p-3 rounded-2xl border border-slate-700 bg-slate-800/50 text-slate-300 cursor-pointer transition flex items-center gap-3 hover:border-pink-400/60">
+                    <span class="text-2xl">⚡</span>
+                    <div>
+                        <div class="text-xs md:text-sm font-black text-white">跑酷冒險＋拳擊 Boss 遭遇</div>
+                        <div class="text-[10px] text-slate-400">三段聲控跳躍衝刺，每達 500 分遭遇聲控拳擊 Boss 對決！</div>
+                    </div>
+                </button>
+            </div>
+
+            <!-- 雙欄配置：左側自訂角色照片，右側聲控拳擊與光影規則 -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5 text-left">
+                <!-- 左欄：自訂角色照片與外觀設定 -->
+                <div id="avatar-dropzone" class="bg-slate-800/80 rounded-2xl p-4 border-2 border-dashed border-cyan-500/40 transition-all flex flex-col justify-between">
+                    <div>
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-xs font-bold text-cyan-300">📸 主角照片與外觀</span>
+                            <span id="avatar-mode-label" class="text-[10px] px-2 py-0.5 rounded bg-slate-700 text-slate-300">預設核心</span>
+                        </div>
+
+                        <!-- 即時預覽畫布 (含發光框與地面影子預覽) -->
+                        <div class="flex items-center gap-3.5 my-2">
+                            <div class="relative flex-shrink-0">
+                                <canvas id="avatarPreviewCanvas" width="84" height="84" class="rounded-2xl bg-slate-950 border border-slate-700 shadow-inner"></canvas>
+                            </div>
+                            <div class="flex-1 space-y-1.5">
+                                <button id="btn-trigger-upload" type="button" class="w-full py-2 px-3 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/60 text-cyan-200 text-xs font-bold cursor-pointer transition flex items-center justify-center gap-1.5">
+                                    <span>📁 上傳你的照片</span>
+                                </button>
+                                <p class="text-[10px] text-slate-400 leading-tight">
+                                    支援點擊或拖曳照片至此（JPG/PNG/GIF/WebP），自動記憶至瀏覽器！
+                                </p>
+                            </div>
+                        </div>
+
+                        <!-- 形狀模式與尺寸微調 -->
+                        <div class="grid grid-cols-2 gap-2 mt-2.5">
+                            <button id="btn-shape-circle" type="button" class="py-1.5 px-2 rounded-lg text-[11px] font-bold border border-cyan-400 bg-cyan-500/25 text-white cursor-pointer transition">
+                                ⭕ 圓形頭像裁切
+                            </button>
+                            <button id="btn-shape-square" type="button" class="py-1.5 px-2 rounded-lg text-[11px] font-bold border border-slate-600 bg-slate-800 text-slate-300 cursor-pointer transition">
+                                🖼️ 方形立繪框
+                            </button>
+                        </div>
+
+                        <div class="flex items-center gap-2 mt-2.5">
+                            <span class="text-[10px] text-slate-300 whitespace-nowrap">角色大小:</span>
+                            <input type="range" id="avatar-size-slider" min="32" max="56" value="40" class="w-full">
+                            <span id="avatar-size-val" class="text-[10px] font-tech text-cyan-300 w-7 text-right">40</span>
+                        </div>
+                    </div>
+
+                    <!-- 內建趣味預設頭像快捷列 -->
+                    <div class="mt-3 pt-2.5 border-t border-slate-700/80">
+                        <div class="text-[10px] text-slate-400 mb-1.5">沒有照片？一鍵套用預設角色：</div>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" data-preset="robot" class="preset-btn flex-1 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-700 border border-slate-600 text-xs cursor-pointer transition" title="賽博機器人">🤖</button>
+                            <button type="button" data-preset="shiba" class="preset-btn flex-1 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-700 border border-slate-600 text-xs cursor-pointer transition" title="霓虹柴犬">🐕</button>
+                            <button type="button" data-preset="cat" class="preset-btn flex-1 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-700 border border-slate-600 text-xs cursor-pointer transition" title="電音貓咪">🐱</button>
+                            <button type="button" data-preset="alien" class="preset-btn flex-1 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-700 border border-slate-600 text-xs cursor-pointer transition" title="星際外星人">👽</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右欄：聲控拳擊與平行光影規則說明 -->
+                <div class="bg-slate-800/75 rounded-2xl p-4 text-left space-y-2 border border-slate-700/80 flex flex-col justify-center">
+                    <div class="text-xs font-bold text-pink-400">🥊 音量 Power 與格鬥進階機制</div>
+                    <div class="text-[11px] text-slate-300 leading-relaxed">
+                        • <span class="text-emerald-300 font-bold">輕聲（微震直拳）</span>：快攻打斷起手、累積共鳴與連擊。<br>
+                        • <span class="text-cyan-300 font-bold">中聲（重砲勾拳）</span>：高 Power 傷害，累積敵方破防暈眩值。<br>
+                        • <span class="text-pink-400 font-bold">大喊 / 共鳴滿格（聲波爆拳）</span>：釋放擴散聲波震碎防禦並觸發 Hit-Stop！<br>
+                        • <span class="text-amber-300 font-bold">格擋反震（Parry）</span>：敵方紅光起手時格擋或出聲反擊，反彈傷害並大幅打暈對手！
+                    </div>
+                    <div class="text-[11px] text-slate-400 pt-1.5 border-t border-slate-700/70">
+                        🌗 <strong>雙重光影影子：</strong>每位格鬥家與浮空物體均投射<strong>正下方接地陰影</strong>與<strong>右側平行光斜影</strong>，隨高度與出拳動態變化。
+                    </div>
+                </div>
+            </div>
+
+            <!-- 錯誤訊息提示框 -->
+            <div id="error-box" class="hidden mb-3 p-2.5 rounded-xl bg-red-500/20 border border-red-500/50 text-red-200 text-xs text-left"></div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button id="btn-start-mic" type="button" class="py-3.5 px-5 rounded-2xl btn-neon text-slate-950 font-black text-sm md:text-base cursor-pointer flex items-center justify-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path></svg>
+                    開啟麥克風開始挑戰
+                </button>
+                <button id="btn-start-touch" type="button" class="py-3.5 px-4 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs md:text-sm font-bold cursor-pointer transition">
+                    無麥克風？鍵盤 / 觸控模擬模式
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 遊戲中彈出式快速換裝小視窗 (點擊右上角更換照片開啟) -->
+    <div id="quick-avatar-modal" class="hidden absolute inset-0 z-30 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-cyan-500/50 rounded-3xl max-w-sm w-full p-5 text-center shadow-2xl">
+            <h3 class="text-lg font-black text-cyan-300 mb-3">更換主角照片與外觀</h3>
+            <div class="flex justify-center mb-3">
+                <canvas id="quickPreviewCanvas" width="96" height="96" class="rounded-2xl bg-slate-950 border border-slate-700"></canvas>
+            </div>
+            <div class="space-y-2.5">
+                <button id="btn-quick-upload" type="button" class="w-full py-2.5 px-4 rounded-xl btn-neon text-slate-950 font-black text-xs cursor-pointer">
+                    📁 選擇本地照片檔案
+                </button>
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="btn-quick-circle" type="button" class="py-1.5 rounded-lg text-xs font-bold border border-cyan-400 bg-cyan-500/20 text-white cursor-pointer">⭕ 圓形頭像</button>
+                    <button id="btn-quick-square" type="button" class="py-1.5 rounded-lg text-xs font-bold border border-slate-600 bg-slate-800 text-slate-300 cursor-pointer">🖼️ 方形立繪</button>
+                </div>
+                <div class="flex items-center gap-2 pt-1">
+                    <span class="text-xs text-slate-300">大小:</span>
+                    <input type="range" id="quick-size-slider" min="32" max="56" value="40" class="w-full">
+                </div>
+                <div class="flex gap-1.5 pt-1">
+                    <button type="button" data-preset="robot" class="preset-btn flex-1 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sm cursor-pointer">🤖</button>
+                    <button type="button" data-preset="shiba" class="preset-btn flex-1 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sm cursor-pointer">🐕</button>
+                    <button type="button" data-preset="cat" class="preset-btn flex-1 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sm cursor-pointer">🐱</button>
+                    <button type="button" data-preset="alien" class="preset-btn flex-1 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sm cursor-pointer">👽</button>
+                </div>
+            </div>
+            <button id="btn-close-quick-avatar" type="button" class="mt-4 w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold cursor-pointer border border-slate-600">
+                完成並返回遊戲
+            </button>
+        </div>
+    </div>
+
+    <!-- 遊戲結束遮罩 -->
+    <div id="gameover-modal" class="hidden absolute inset-0 z-20 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-pink-500/50 rounded-3xl max-w-sm w-full p-6 md:p-7 text-center shadow-[0_0_50px_rgba(255,0,127,0.28)]">
+            <div class="text-4xl mb-2">💥</div>
+            <h2 class="text-2xl md:text-3xl font-black text-white neon-text-pink mb-1">系統過載中斷！</h2>
+            <p id="gameover-reason" class="text-xs text-slate-300 mb-5">撞上賽博障礙物了！</p>
+
+            <div class="grid grid-cols-3 gap-2.5 mb-5">
+                <div class="bg-slate-800/85 rounded-2xl p-2.5 border border-slate-700">
+                    <div class="text-[10px] text-slate-400">本次得分</div>
+                    <div id="final-score" class="text-xl font-black font-tech text-cyan-400 mt-0.5">0</div>
+                </div>
+                <div class="bg-slate-800/85 rounded-2xl p-2.5 border border-slate-700">
+                    <div class="text-[10px] text-slate-400">最高連擊</div>
+                    <div id="final-combo" class="text-xl font-black font-tech text-amber-400 mt-0.5">x1</div>
+                </div>
+                <div class="bg-slate-800/85 rounded-2xl p-2.5 border border-slate-700">
+                    <div class="text-[10px] text-slate-400">歷史紀錄</div>
+                    <div id="final-highscore" class="text-xl font-black font-tech text-pink-400 mt-0.5">0</div>
+                </div>
+            </div>
+
+            <button id="btn-restart" type="button" class="w-full py-3.5 px-6 rounded-2xl btn-pink text-white font-black text-lg cursor-pointer shadow-lg">
+                再次衝刺 (保留照片與收音)
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * 聲波衝刺：聲控拳擊賽博版 (Sonic Boxer & Jumper)
+ * 完整單一檔案架構：
+ * 1. 自訂角色照片系統（支援本地檔案上傳、拖曳上傳、圓形/方形裁切模式、尺寸微調、localStorage 記憶與預設貼圖）
+ * 2. 雙重動態光影與投影系統（正下方接地陰影 + 平行光源斜向投影，隨跳躍/出拳/聲波動態變化）
+ * 3. 雙模式核心：1v1 聲控拳擊對戰（音量決定出拳 Power、三段拳招、共鳴超載、格擋反震 Parry、破防暈眩 Groggy、三種 AI 格鬥家）＋ 跑酷冒險遭遇拳擊 Boss
+ * 4. 三段式麥克風聲控 + 完整鍵盤/觸控測試支援
+ */
+
+// ==================== 1. DOM 元素與狀態變數 ====================
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+const startModal = document.getElementById('start-modal');
+const gameoverModal = document.getElementById('gameover-modal');
+const quickAvatarModal = document.getElementById('quick-avatar-modal');
+const btnStartMic = document.getElementById('btn-start-mic');
+const btnStartTouch = document.getElementById('btn-start-touch');
+const btnRestart = document.getElementById('btn-restart');
+const btnSelectModeBoxing = document.getElementById('btn-select-mode-boxing');
+const btnSelectModeRunner = document.getElementById('btn-select-mode-runner');
+const btnToggleModeHud = document.getElementById('btn-toggle-mode-hud');
+
+const errorBox = document.getElementById('error-box');
+const fallbackHint = document.getElementById('fallback-hint');
+const gameoverReason = document.getElementById('gameover-reason');
+
+// HUD 元素
+const runnerHudLeft = document.getElementById('runner-hud-left');
+const boxingHudTop = document.getElementById('boxing-hud-top');
+const micLegendRunner = document.getElementById('mic-legend-runner');
+const micLegendBoxing = document.getElementById('mic-legend-boxing');
+const hintTextRunner = document.getElementById('hint-text-runner');
+const hintTextBoxing = document.getElementById('hint-text-boxing');
+const boxingTouchBar = document.getElementById('boxing-touch-bar');
+
+const scoreDisplay = document.getElementById('score-display');
+const highscoreDisplay = document.getElementById('highscore-display');
+const comboDisplay = document.getElementById('combo-display');
+const energyBar = document.getElementById('energy-bar');
+const energyText = document.getElementById('energy-text');
+const powerupBadges = document.getElementById('powerup-badges');
+const biomeBadge = document.getElementById('biome-badge');
+const hudAvatarThumb = document.getElementById('hud-avatar-thumb');
+
+// 拳擊 HUD 元素
+const boxerPlayerLabel = document.getElementById('boxer-player-label');
+const boxerPlayerHpBar = document.getElementById('boxer-player-hp-bar');
+const boxerPlayerHpText = document.getElementById('boxer-player-hp-text');
+const boxerResonanceBar = document.getElementById('boxer-resonance-bar');
+const boxerResonanceText = document.getElementById('boxer-resonance-text');
+const boxerRoundBadge = document.getElementById('boxer-round-badge');
+const boxerComboBadge = document.getElementById('boxer-combo-badge');
+const boxerPowerReadout = document.getElementById('boxer-power-readout');
+const boxerEnemyName = document.getElementById('boxer-enemy-name');
+const boxerEnemyHpBar = document.getElementById('boxer-enemy-hp-bar');
+const boxerEnemyHpText = document.getElementById('boxer-enemy-hp-text');
+const boxerEnemyStaggerBar = document.getElementById('boxer-enemy-stagger-bar');
+const boxerEnemyStaggerText = document.getElementById('boxer-enemy-stagger-text');
+
+const finalScoreDisplay = document.getElementById('final-score');
+const finalComboDisplay = document.getElementById('final-combo');
+const finalHighscoreDisplay = document.getElementById('final-highscore');
+
+// 麥克風 UI 元素
+const micStatusBadge = document.getElementById('mic-status-badge');
+const volumePercent = document.getElementById('volume-percent');
+const volumeBar = document.getElementById('volume-bar');
+const sensitivitySlider = document.getElementById('sensitivity-slider');
+const walkMarker = document.getElementById('walk-marker');
+const jumpMarker = document.getElementById('jump-marker');
+const blastMarker = document.getElementById('blast-marker');
+
+// 自訂頭像 UI 元素
+const avatarFileInput = document.getElementById('avatar-file-input');
+const avatarDropzone = document.getElementById('avatar-dropzone');
+const avatarPreviewCanvas = document.getElementById('avatarPreviewCanvas');
+const quickPreviewCanvas = document.getElementById('quickPreviewCanvas');
+const avatarModeLabel = document.getElementById('avatar-mode-label');
+const avatarSizeSlider = document.getElementById('avatar-size-slider');
+const quickSizeSlider = document.getElementById('quick-size-slider');
+const avatarSizeVal = document.getElementById('avatar-size-val');
+
+// 遊戲狀態變數
+let gameMode = 'BOXING'; // 'BOXING' | 'RUNNER'
+let isBossEncounter = false;
+let bossCheckpointScore = 500;
+
+let gameState = 'MENU'; // MENU, PAUSED_AVATAR, PLAYING, GAMEOVER
+let previousStateBeforeAvatar = 'MENU';
+let score = 0;
+let highScore = parseInt(localStorage.getItem('sonicJumper3HighScore')) || 0;
+highscoreDisplay.textContent = highScore;
+
+let combo = 1;
+let maxCombo = 1;
+let comboTimer = 0;
+let sonicEnergy = 100;
+let screenShake = 0;
+let hitStopFrames = 0;
+let frameCount = 0;
+
+// 場景階段色彩主題
+const BIOMES = [
+    { name: '🌃 賽博夜城', minScore: 0, skyTop: '#050711', skyBot: '#0f1733', primary: '#00f3ff', secondary: '#ff007f' },
+    { name: '🔮 迷幻紫霧', minScore: 800, skyTop: '#12061c', skyBot: '#290d3d', primary: '#d946ef', secondary: '#00f3ff' },
+    { name: '🔥 烈陽超頻', minScore: 2000, skyTop: '#1c0a06', skyBot: '#3b150c', primary: '#fbbf24', secondary: '#f43f5e' }
+];
+let currentBiome = BIOMES[0];
+
+// 音訊相關變數
+let audioContext = null;
+let analyser = null;
+let microphone = null;
+let dataArray = null;
+let isMicActive = false;
+let currentVolume = 0;
+let peakVolume = 0;
+let walkThreshold = 14;
+let jumpThreshold = 38;
+let blastThreshold = 72;
+
+// 備用控制狀態（跑酷與拳擊測試鍵）
+let isPressingJump = false;
+let isPressingBlast = false;
+let lastTapTime = 0;
+const keyDownMap = {};
+let manualPunchQueued = null; // 'jab' | 'hook' | 'sonic' | null
+let manualDodgeQueued = null; // -1 | 1 | null
+let isGuardingInput = false;
+
+// 世界物件（跑酷模式）
+let cameraX = 0;
+let platforms = [];
+let obstacles = [];
+let orbs = [];
+let particles = [];
+let shockwaves = [];
+let floatingTexts = [];
+let bgBuildings = [];
+let rainDrops = [];
+
+// 玩家物件（跑酷與拳擊共用）
+const player = {
+    x: 140,
+    y: 200,
+    width: 40,
+    height: 40,
+    vx: 0,
+    vy: 0,
+    gravity: 0.64,
+    isGrounded: false,
+    jumpHoldFrames: 0,
+    dashTimer: 0,
+    rotation: 0,
+    trail: [],
+    shield: false,
+    magnetTimer: 0,
+    slowMoTimer: 0
+};
+
+// ==================== 2. 聲控拳擊對戰系統狀態機 ====================
+const ENEMY_ROSTER = [
+    {
+        name: '街頭速拳手「VEX」',
+        maxHp: 110,
+        staggerMax: 100,
+        color: '#ff007f',
+        accent: '#00f3ff',
+        speed: 2.3,
+        attackInterval: 78,
+        heavyChance: 0.35,
+        guardChance: 0.2,
+        scoreReward: 350
+    },
+    {
+        name: '重裝防禦機甲「TITAN-X」',
+        maxHp: 165,
+        staggerMax: 120,
+        color: '#fbbf24',
+        accent: '#f97316',
+        speed: 1.5,
+        attackInterval: 92,
+        heavyChance: 0.55,
+        guardChance: 0.45,
+        scoreReward: 600
+    },
+    {
+        name: '聲波共鳴拳王「SONIC KING」',
+        maxHp: 220,
+        staggerMax: 140,
+        color: '#c084fc',
+        accent: '#ff007f',
+        speed: 2.75,
+        attackInterval: 66,
+        heavyChance: 0.5,
+        guardChance: 0.35,
+        scoreReward: 1000
+    }
+];
+
+const boxingState = {
+    roundIndex: 0,
+    floorY: 420,
+    arenaLeft: 80,
+    arenaRight: 900,
+    lastPower: 0,
+    lastMoveType: 'NONE',
+    hitCount: 0,
+    player: {
+        x: 260,
+        y: 380,
+        vx: 0,
+        vy: 0,
+        hp: 100,
+        maxHp: 100,
+        resonance: 0,      // 0 ~ 100 共鳴超載值
+        punchTimer: 0,
+        punchDuration: 16,
+        punchType: null,   // 'jab' | 'hook' | 'sonic'
+        punchPower: 0,
+        punchHasHit: false,
+        punchReach: 64,
+        guarding: false,
+        guardStartFrame: 0,
+        dodgeTimer: 0,
+        dodgeDir: 0,
+        hurtTimer: 0,
+        expression: 'idle' // 'idle' | 'punch' | 'sonic' | 'guard' | 'hurt'
+    },
+    enemy: {
+        name: '街頭速拳手「VEX」',
+        x: 620,
+        y: 376,
+        vx: 0,
+        vy: 0,
+        width: 48,
+        height: 48,
+        hp: 110,
+        maxHp: 110,
+        stagger: 0,
+        staggerMax: 100,
+        groggyTimer: 0,
+        aiState: 'APPROACH', // 'APPROACH' | 'WINDUP' | 'ATTACK' | 'GUARD' | 'GROGGY' | 'RECOVER'
+        stateTimer: 0,
+        attackKind: 'jab', // 'jab' | 'heavy' | 'slam'
+        attackHasHit: false,
+        color: '#ff007f',
+        accent: '#00f3ff',
+        speed: 2.3,
+        attackInterval: 78,
+        heavyChance: 0.35,
+        guardChance: 0.2,
+        scoreReward: 350,
+        hurtTimer: 0
+    }
+};
+
+function syncModeUI() {
+    const isBoxingMode = (gameMode === 'BOXING') || isBossEncounter;
+
+    if (isBoxingMode) {
+        runnerHudLeft.classList.add('hidden');
+        boxingHudTop.classList.remove('hidden');
+        micLegendRunner.classList.add('hidden');
+        micLegendBoxing.classList.remove('hidden');
+        hintTextRunner.classList.add('hidden');
+        hintTextBoxing.classList.remove('hidden');
+        boxingTouchBar.classList.remove('hidden');
+        btnToggleModeHud.textContent = isBossEncounter ? '⚡ 返回跑酷' : '⚡ 切換跑酷模式';
+    } else {
+        runnerHudLeft.classList.remove('hidden');
+        boxingHudTop.classList.add('hidden');
+        micLegendRunner.classList.remove('hidden');
+        micLegendBoxing.classList.add('hidden');
+        hintTextRunner.classList.remove('hidden');
+        hintTextBoxing.classList.add('hidden');
+        boxingTouchBar.classList.add('hidden');
+        btnToggleModeHud.textContent = '🥊 切換拳擊對戰';
+    }
+
+    const activeCls = 'mode-pill-active p-3 rounded-2xl border border-cyan-400 bg-slate-800/80 cursor-pointer transition flex items-center gap-3';
+    const inactiveCls = 'p-3 rounded-2xl border border-slate-700 bg-slate-800/50 text-slate-300 cursor-pointer transition flex items-center gap-3 hover:border-pink-400/60';
+    btnSelectModeBoxing.className = gameMode === 'BOXING' ? activeCls : inactiveCls;
+    btnSelectModeRunner.className = gameMode === 'RUNNER' ? activeCls : inactiveCls;
+}
+
+function setupBoxingRound(roundIdx, bossMode = false) {
+    const preset = ENEMY_ROSTER[roundIdx % ENEMY_ROSTER.length];
+    const scaleFactor = 1 + Math.floor(roundIdx / ENEMY_ROSTER.length) * 0.25;
+
+    boxingState.roundIndex = roundIdx;
+    boxingState.floorY = Math.min(canvas.height - 92, canvas.height * 0.74);
+    boxingState.arenaLeft = Math.max(50, canvas.width * 0.12);
+    boxingState.arenaRight = Math.min(canvas.width - 50, canvas.width * 0.88);
+    boxingState.hitCount = 0;
+
+    const p = boxingState.player;
+    p.maxHp = 100;
+    p.hp = bossMode ? Math.min(100, p.hp + 25) : 100;
+    p.resonance = bossMode ? p.resonance : 0;
+    p.x = boxingState.arenaLeft + (boxingState.arenaRight - boxingState.arenaLeft) * 0.28;
+    p.y = boxingState.floorY - avatarConfig.size;
+    p.vx = 0;
+    p.vy = 0;
+    p.punchTimer = 0;
+    p.punchType = null;
+    p.punchHasHit = false;
+    p.guarding = false;
+    p.dodgeTimer = 0;
+    p.hurtTimer = 0;
+    p.expression = 'idle';
+
+    const e = boxingState.enemy;
+    e.name = bossMode ? `【BOSS】${preset.name}` : preset.name;
+    e.maxHp = Math.round(preset.maxHp * scaleFactor);
+    e.hp = e.maxHp;
+    e.stagger = 0;
+    e.staggerMax = preset.staggerMax;
+    e.groggyTimer = 0;
+    e.aiState = 'APPROACH';
+    e.stateTimer = 36;
+    e.attackHasHit = false;
+    e.color = preset.color;
+    e.accent = preset.accent;
+    e.speed = preset.speed;
+    e.attackInterval = preset.attackInterval;
+    e.heavyChance = preset.heavyChance;
+    e.guardChance = preset.guardChance;
+    e.scoreReward = preset.scoreReward;
+    e.hurtTimer = 0;
+    e.width = 50;
+    e.height = 50;
+    e.x = boxingState.arenaLeft + (boxingState.arenaRight - boxingState.arenaLeft) * 0.72 - e.width;
+    e.y = boxingState.floorY - e.height;
+    e.vx = 0;
+    e.vy = 0;
+
+    boxerRoundBadge.textContent = bossMode ? 'BOSS' : `R${roundIdx + 1}`;
+    updateBoxingHUD();
+}
+
+function updateBoxingHUD() {
+    const p = boxingState.player;
+    const e = boxingState.enemy;
+
+    const pHpPct = Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100));
+    boxerPlayerHpBar.style.width = `${pHpPct}%`;
+    boxerPlayerHpText.textContent = `${Math.max(0, Math.ceil(p.hp))} / ${p.maxHp}`;
+
+    const resPct = Math.max(0, Math.min(100, p.resonance));
+    boxerResonanceBar.style.width = `${resPct}%`;
+    boxerResonanceText.textContent = `${Math.round(resPct)}%`;
+
+    const eHpPct = Math.max(0, Math.min(100, (e.hp / e.maxHp) * 100));
+    boxerEnemyHpBar.style.width = `${eHpPct}%`;
+    boxerEnemyHpText.textContent = `${Math.max(0, Math.ceil(e.hp))} / ${e.maxHp}`;
+    boxerEnemyName.textContent = e.name;
+
+    const stgPct = Math.max(0, Math.min(100, (e.stagger / e.staggerMax) * 100));
+    boxerEnemyStaggerBar.style.width = `${stgPct}%`;
+    boxerEnemyStaggerText.textContent = e.groggyTimer > 0 ? '暈眩破防!' : `${Math.round(stgPct)}%`;
+
+    boxerComboBadge.textContent = `${boxingState.hitCount} HIT`;
+    boxerPowerReadout.textContent = `PWR ${boxingState.lastPower}`;
+}
+
+// ==================== 3. 自訂角色照片與外觀系統 ====================
+const avatarConfig = {
+    mode: 'robot',      // 'robot' | 'image'
+    shape: 'circle',    // 'circle' | 'square'
+    size: 40,           // 32 ~ 56
+    imageSrc: null,
+    imageObj: null
+};
+
+// 產生內建趣味 SVG DataURL 貼圖（無外部依賴，保證離線/GitHub Pages 瞬間載入）
+function createPresetDataUrl(type) {
+    const svgs = {
+        shiba: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+            <rect width="120" height="120" fill="#1e293b"/>
+            <polygon points="22,45 36,12 52,38" fill="#f59e0b"/>
+            <polygon points="98,45 84,12 68,38" fill="#f59e0b"/>
+            <circle cx="60" cy="66" r="40" fill="#fbbf24"/>
+            <ellipse cx="60" cy="76" rx="28" ry="22" fill="#fef3c7"/>
+            <circle cx="45" cy="58" r="5" fill="#0f172a"/>
+            <circle cx="75" cy="58" r="5" fill="#0f172a"/>
+            <ellipse cx="60" cy="70" rx="7" ry="5" fill="#0f172a"/>
+            <path d="M50 80 Q60 90 70 80" stroke="#0f172a" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+            <rect x="33" y="47" width="54" height="12" rx="4" fill="#00f3ff" opacity="0.65"/>
+        </svg>`,
+        cat: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+            <rect width="120" height="120" fill="#18181b"/>
+            <polygon points="20,52 28,14 52,36" fill="#a855f7"/>
+            <polygon points="100,52 92,14 68,36" fill="#a855f7"/>
+            <circle cx="60" cy="66" r="39" fill="#c084fc"/>
+            <circle cx="45" cy="60" r="6" fill="#fef08a"/>
+            <circle cx="75" cy="60" r="6" fill="#fef08a"/>
+            <rect x="44" y="55" width="2" height="10" fill="#09090b"/>
+            <rect x="74" y="55" width="2" height="10" fill="#09090b"/>
+            <polygon points="56,70 64,70 60,75" fill="#ff007f"/>
+            <path d="M48 80 Q60 88 72 80" stroke="#09090b" stroke-width="3" fill="none" stroke-linecap="round"/>
+            <path d="M22 64 L40 66 M22 72 L40 72 M98 64 L80 66 M98 72 L80 72" stroke="#f3e8ff" stroke-width="2.5"/>
+        </svg>`,
+        alien: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+            <rect width="120" height="120" fill="#042f2e"/>
+            <path d="M60 22 C88 22 96 48 92 72 C88 94 72 104 60 104 C48 104 32 94 28 72 C24 48 32 22 60 22 Z" fill="#34d399"/>
+            <ellipse cx="44" cy="60" rx="11" ry="16" transform="rotate(-18 44 60)" fill="#020617"/>
+            <ellipse cx="76" cy="60" rx="11" ry="16" transform="rotate(18 76 60)" fill="#020617"/>
+            <circle cx="42" cy="54" r="3" fill="#00f3ff"/>
+            <circle cx="74" cy="54" r="3" fill="#00f3ff"/>
+            <path d="M52 84 Q60 90 68 84" stroke="#064e3b" stroke-width="3" fill="none" stroke-linecap="round"/>
+        </svg>`
+    };
+    return 'data:image/svg+xml;utf8,' + encodeURIComponent(svgs[type]);
+}
+
+// 繪製主角本體（共用函式：同時用於主遊戲畫布與設定預覽畫布）
+function drawCharacterSprite(targetCtx, cx, cy, size, rotation, isDash, hasShield, primaryColor, expression = 'idle') {
+    targetCtx.save();
+    targetCtx.translate(cx, cy);
+    targetCtx.rotate(rotation);
+
+    const half = size / 2;
+    const glowColor = (expression === 'sonic' || isDash) ? '#ff007f' : (expression === 'hurt' ? '#f43f5e' : primaryColor);
+
+    // 外圍霓虹發光
+    targetCtx.shadowBlur = (expression === 'sonic' || isDash) ? 26 : 14;
+    targetCtx.shadowColor = glowColor;
+
+    if (avatarConfig.mode === 'image' && avatarConfig.imageObj && avatarConfig.imageObj.complete) {
+        // === 自訂照片模式 ===
+        targetCtx.save();
+        targetCtx.beginPath();
+        if (avatarConfig.shape === 'circle') {
+            targetCtx.arc(0, 0, half, 0, Math.PI * 2);
+        } else {
+            const r = Math.max(6, size * 0.22);
+            targetCtx.roundRect(-half, -half, size, size, r);
+        }
+        targetCtx.closePath();
+        targetCtx.clip();
+
+        // 置中裁切 (Cover 模式) 保持照片不變形
+        const img = avatarConfig.imageObj;
+        const imgRatio = img.width / img.height;
+        let drawW = size;
+        let drawH = size;
+        let offsetX = -half;
+        let offsetY = -half;
+
+        if (imgRatio > 1) {
+            drawW = size * imgRatio;
+            offsetX = -drawW / 2;
+        } else {
+            drawH = size / imgRatio;
+            offsetY = -drawH / 2;
+        }
+        targetCtx.drawImage(img, offsetX, offsetY, drawW, drawH);
+
+        // 狀態濾鏡疊加（出拳氣焰、受擊紅光、格擋藍光）
+        if (expression === 'sonic') {
+            targetCtx.fillStyle = 'rgba(255, 0, 127, 0.28)';
+            targetCtx.fillRect(-half, -half, size, size);
+        } else if (expression === 'hurt') {
+            targetCtx.fillStyle = 'rgba(244, 63, 94, 0.42)';
+            targetCtx.fillRect(-half, -half, size, size);
+        } else if (expression === 'guard') {
+            targetCtx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+            targetCtx.fillRect(-half, -half, size, size);
+        }
+        targetCtx.restore();
+
+        // 繪製霓虹能量外框
+        targetCtx.lineWidth = (expression === 'sonic' || isDash) ? 3.5 : 2.5;
+        targetCtx.strokeStyle = expression === 'sonic' ? '#ff007f' : (expression === 'guard' ? '#38bdf8' : '#ffffff');
+        targetCtx.beginPath();
+        if (avatarConfig.shape === 'circle') {
+            targetCtx.arc(0, 0, half, 0, Math.PI * 2);
+        } else {
+            const r = Math.max(6, size * 0.22);
+            targetCtx.roundRect(-half, -half, size, size, r);
+        }
+        targetCtx.stroke();
+    } else {
+        // === 預設賽博龐克發光核心機器人 ===
+        targetCtx.fillStyle = expression === 'hurt' ? '#fecdd3' : '#ffffff';
+        targetCtx.beginPath();
+        if (avatarConfig.shape === 'circle') {
+            targetCtx.arc(0, 0, half, 0, Math.PI * 2);
+        } else {
+            targetCtx.roundRect(-half, -half, size, size, 9);
+        }
+        targetCtx.fill();
+
+        // 能量核心與護目鏡
+        targetCtx.fillStyle = (expression === 'sonic' || isDash) ? '#ff007f' : '#0f172a';
+        targetCtx.fillRect(-half * 0.65, -half * 0.35, size * 0.65, size * 0.28);
+
+        targetCtx.fillStyle = expression === 'sonic' ? '#fde047' : primaryColor;
+        targetCtx.fillRect(half * 0.1, -half * 0.28, size * 0.22, size * 0.16);
+    }
+
+    // 若擁有護盾道具，繪製半透明能量護罩
+    if (hasShield) {
+        targetCtx.shadowBlur = 12;
+        targetCtx.shadowColor = '#38bdf8';
+        targetCtx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+        targetCtx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+        targetCtx.lineWidth = 2.5;
+        targetCtx.beginPath();
+        targetCtx.arc(0, 0, half + 7, 0, Math.PI * 2);
+        targetCtx.fill();
+        targetCtx.stroke();
+    }
+
+    targetCtx.restore();
+}
+
+// 更新所有預覽畫布與右上角縮圖
+function renderAvatarPreviews() {
+    [avatarPreviewCanvas, quickPreviewCanvas].forEach(c => {
+        if (!c) return;
+        const pCtx = c.getContext('2d');
+        pCtx.clearRect(0, 0, c.width, c.height);
+
+        const groundY = c.height - 14;
+        // 預覽地面線
+        pCtx.strokeStyle = 'rgba(0, 243, 255, 0.35)';
+        pCtx.lineWidth = 2;
+        pCtx.beginPath();
+        pCtx.moveTo(10, groundY);
+        pCtx.lineTo(c.width - 10, groundY);
+        pCtx.stroke();
+
+        // 預覽地面接地影子 + 平行光斜影
+        const cx = c.width / 2;
+        pCtx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+        pCtx.beginPath();
+        pCtx.ellipse(cx + 10, groundY + 1, avatarConfig.size * 0.58, 4.5, 0.15, 0, Math.PI * 2);
+        pCtx.fill();
+
+        const shadowGrad = pCtx.createRadialGradient(cx, groundY, 2, cx, groundY, avatarConfig.size * 0.6);
+        shadowGrad.addColorStop(0, 'rgba(0, 0, 0, 0.88)');
+        shadowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        pCtx.fillStyle = shadowGrad;
+        pCtx.beginPath();
+        pCtx.ellipse(cx, groundY, avatarConfig.size * 0.55, 5, 0, 0, Math.PI * 2);
+        pCtx.fill();
+
+        // 繪製主角
+        drawCharacterSprite(pCtx, cx, groundY - avatarConfig.size / 2 - 4, avatarConfig.size, 0, false, false, '#00f3ff', 'idle');
+    });
+
+    // 更新右上角 HUD 縮圖
+    if (avatarConfig.mode === 'image' && avatarConfig.imageSrc) {
+        hudAvatarThumb.src = avatarConfig.imageSrc;
+        avatarModeLabel.textContent = '已套用自訂照片';
+        avatarModeLabel.className = 'text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+    } else {
+        hudAvatarThumb.src = createPresetDataUrl('shiba');
+        avatarModeLabel.textContent = '預設賽博核心';
+        avatarModeLabel.className = 'text-[10px] px-2 py-0.5 rounded bg-slate-700 text-slate-300';
+    }
+
+    // 同步玩家碰撞尺寸
+    player.width = avatarConfig.size;
+    player.height = avatarConfig.size;
+}
+
+// 儲存頭像設定至 localStorage
+function saveAvatarConfig() {
+    try {
+        const dataToSave = {
+            mode: avatarConfig.mode,
+            shape: avatarConfig.shape,
+            size: avatarConfig.size,
+            imageSrc: avatarConfig.imageSrc
+        };
+        localStorage.setItem('sonicJumper3Avatar', JSON.stringify(dataToSave));
+    } catch (e) {
+        console.warn('照片檔案較大，本次遊玩有效但未寫入永久快取');
+    }
+}
+
+// 讀取已儲存的頭像設定
+function loadSavedAvatarConfig() {
+    try {
+        const raw = localStorage.getItem('sonicJumper3Avatar');
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            avatarConfig.shape = parsed.shape || 'circle';
+            avatarConfig.size = parsed.size || 40;
+            avatarSizeSlider.value = avatarConfig.size;
+            quickSizeSlider.value = avatarConfig.size;
+            avatarSizeVal.textContent = avatarConfig.size;
+            updateShapeButtonsUI();
+
+            if (parsed.mode === 'image' && parsed.imageSrc) {
+                applyImageSource(parsed.imageSrc, false);
+                return;
+            }
+        }
+    } catch (e) {
+        console.warn('讀取頭像設定失敗', e);
+    }
+    renderAvatarPreviews();
+}
+
+function applyImageSource(src, shouldSave = true) {
+    const img = new Image();
+    img.onload = () => {
+        avatarConfig.mode = 'image';
+        avatarConfig.imageSrc = src;
+        avatarConfig.imageObj = img;
+        renderAvatarPreviews();
+        if (shouldSave) saveAvatarConfig();
+    };
+    img.src = src;
+}
+
+// 處理檔案上傳（自動壓縮超大照片以確保流暢度與 localStorage 相容性）
+function handleUploadedFile(file) {
+    if (!file || !file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        const tempImg = new Image();
+        tempImg.onload = () => {
+            const maxDim = 256;
+            let w = tempImg.width;
+            let h = tempImg.height;
+            if (w > maxDim || h > maxDim) {
+                if (w > h) {
+                    h = Math.round((h * maxDim) / w);
+                    w = maxDim;
+                } else {
+                    w = Math.round((w * maxDim) / h);
+                    h = maxDim;
+                }
+            }
+            const offCanvas = document.createElement('canvas');
+            offCanvas.width = w;
+            offCanvas.height = h;
+            const offCtx = offCanvas.getContext('2d');
+            offCtx.drawImage(tempImg, 0, 0, w, h);
+
+            const outputType = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+            const compressedDataUrl = offCanvas.toDataURL(outputType, 0.88);
+            applyImageSource(compressedDataUrl, true);
+        };
+        tempImg.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+}
+
+function updateShapeButtonsUI() {
+    const isCircle = avatarConfig.shape === 'circle';
+    const activeCls = 'py-1.5 px-2 rounded-lg text-[11px] font-bold border border-cyan-400 bg-cyan-500/25 text-white cursor-pointer transition';
+    const inactiveCls = 'py-1.5 px-2 rounded-lg text-[11px] font-bold border border-slate-600 bg-slate-800 text-slate-300 cursor-pointer transition';
+
+    document.getElementById('btn-shape-circle').className = isCircle ? activeCls : inactiveCls;
+    document.getElementById('btn-shape-square').className = !isCircle ? activeCls : inactiveCls;
+    document.getElementById('btn-quick-circle').className = isCircle ? activeCls : inactiveCls;
+    document.getElementById('btn-quick-square').className = !isCircle ? activeCls : inactiveCls;
+}
+
+// 綁定頭像設定事件
+document.getElementById('btn-trigger-upload').addEventListener('click', () => avatarFileInput.click());
+document.getElementById('btn-quick-upload').addEventListener('click', () => avatarFileInput.click());
+avatarFileInput.addEventListener('change', (e) => {
+    if (e.target.files && e.target.files[0]) {
+        handleUploadedFile(e.target.files[0]);
+        e.target.value = '';
+    }
+});
+
+// 拖曳照片上傳支援
+avatarDropzone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    avatarDropzone.classList.add('drop-active');
+});
+avatarDropzone.addEventListener('dragleave', () => {
+    avatarDropzone.classList.remove('drop-active');
+});
+avatarDropzone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    avatarDropzone.classList.remove('drop-active');
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        handleUploadedFile(e.dataTransfer.files[0]);
+    }
+});
+
+// 切換圓形 / 方形
+['btn-shape-circle', 'btn-quick-circle'].forEach(id => {
+    document.getElementById(id).addEventListener('click', () => {
+        avatarConfig.shape = 'circle';
+        updateShapeButtonsUI();
+        renderAvatarPreviews();
+        saveAvatarConfig();
+    });
+});
+['btn-shape-square', 'btn-quick-square'].forEach(id => {
+    document.getElementById(id).addEventListener('click', () => {
+        avatarConfig.shape = 'square';
+        updateShapeButtonsUI();
+        renderAvatarPreviews();
+        saveAvatarConfig();
+    });
+});
+
+// 大小調整滑桿同步
+function syncAvatarSize(val) {
+    avatarConfig.size = parseInt(val);
+    avatarSizeSlider.value = avatarConfig.size;
+    quickSizeSlider.value = avatarConfig.size;
+    avatarSizeVal.textContent = avatarConfig.size;
+    renderAvatarPreviews();
+    saveAvatarConfig();
+}
+avatarSizeSlider.addEventListener('input', (e) => syncAvatarSize(e.target.value));
+quickSizeSlider.addEventListener('input', (e) => syncAvatarSize(e.target.value));
+
+// 預設趣味頭像按鈕
+document.querySelectorAll('.preset-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        const preset = btn.getAttribute('data-preset');
+        if (preset === 'robot') {
+            avatarConfig.mode = 'robot';
+            avatarConfig.imageSrc = null;
+            avatarConfig.imageObj = null;
+            renderAvatarPreviews();
+            saveAvatarConfig();
+        } else {
+            applyImageSource(createPresetDataUrl(preset), true);
+        }
+    });
+});
+
+// 遊戲中開啟 / 關閉快捷換裝視窗
+document.getElementById('btn-open-avatar-hud').addEventListener('click', () => {
+    previousStateBeforeAvatar = gameState;
+    if (gameState === 'PLAYING') {
+        gameState = 'PAUSED_AVATAR';
+    }
+    renderAvatarPreviews();
+    quickAvatarModal.classList.remove('hidden');
+});
+document.getElementById('btn-close-quick-avatar').addEventListener('click', () => {
+    quickAvatarModal.classList.add('hidden');
+    if (previousStateBeforeAvatar === 'PLAYING') {
+        gameState = 'PLAYING';
+    }
+});
+
+// 模式切換按鈕
+btnSelectModeBoxing.addEventListener('click', () => {
+    gameMode = 'BOXING';
+    isBossEncounter = false;
+    syncModeUI();
+});
+btnSelectModeRunner.addEventListener('click', () => {
+    gameMode = 'RUNNER';
+    isBossEncounter = false;
+    syncModeUI();
+});
+btnToggleModeHud.addEventListener('click', () => {
+    if (isBossEncounter) {
+        isBossEncounter = false;
+        gameMode = 'RUNNER';
+        syncModeUI();
+        return;
+    }
+    gameMode = (gameMode === 'BOXING') ? 'RUNNER' : 'BOXING';
+    syncModeUI();
+    if (gameState === 'PLAYING') {
+        if (gameMode === 'BOXING') {
+            setupBoxingRound(0, false);
+        } else {
+            resetWorld();
+        }
+    }
+});
+
+// ==================== 4. Web Audio API 合成音效引擎 ====================
+function ensureAudioContext() {
+    if (!audioContext) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        audioContext = new AudioCtx();
+    }
+    if (audioContext.state === 'suspended') {
+        audioContext.resume();
+    }
+}
+
+function playSynthSound(type) {
+    try {
+        ensureAudioContext();
+        const now = audioContext.currentTime;
+        const osc = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        osc.connect(gain);
+        gain.connect(audioContext.destination);
+
+        if (type === 'jump') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(240, now);
+            osc.frequency.exponentialRampToValueAtTime(590, now + 0.14);
+            gain.gain.setValueAtTime(0.11, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+            osc.start(now);
+            osc.stop(now + 0.15);
+        } else if (type === 'blast') {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(165, now);
+            osc.frequency.exponentialRampToValueAtTime(45, now + 0.28);
+            gain.gain.setValueAtTime(0.18, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+            osc.start(now);
+            osc.stop(now + 0.28);
+        } else if (type === 'shatter') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(740, now);
+            osc.frequency.exponentialRampToValueAtTime(120, now + 0.22);
+            gain.gain.setValueAtTime(0.2, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+            osc.start(now);
+            osc.stop(now + 0.22);
+        } else if (type === 'orb') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(520 + combo * 40, now);
+            osc.frequency.exponentialRampToValueAtTime(880 + combo * 50, now + 0.1);
+            gain.gain.setValueAtTime(0.08, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+            osc.start(now);
+            osc.stop(now + 0.1);
+        } else if (type === 'powerup') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(440, now);
+            osc.frequency.setValueAtTime(660, now + 0.08);
+            osc.frequency.setValueAtTime(880, now + 0.16);
+            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+            osc.start(now);
+            osc.stop(now + 0.26);
+        } else if (type === 'shieldBreak') {
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(300, now);
+            osc.frequency.exponentialRampToValueAtTime(90, now + 0.25);
+            gain.gain.setValueAtTime(0.15, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+            osc.start(now);
+            osc.stop(now + 0.25);
+        } else if (type === 'punchLight') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(320, now);
+            osc.frequency.exponentialRampToValueAtTime(110, now + 0.09);
+            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+            osc.start(now);
+            osc.stop(now + 0.09);
+        } else if (type === 'punchHeavy') {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(210, now);
+            osc.frequency.exponentialRampToValueAtTime(55, now + 0.18);
+            gain.gain.setValueAtTime(0.22, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+            osc.start(now);
+            osc.stop(now + 0.18);
+        } else if (type === 'parry') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(660, now);
+            osc.frequency.exponentialRampToValueAtTime(1320, now + 0.16);
+            gain.gain.setValueAtTime(0.2, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+            osc.start(now);
+            osc.stop(now + 0.17);
+        }
+    } catch (e) {
+        // 忽略瀏覽器音訊限制錯誤
+    }
+}
+
+// ==================== 5. 畫布尺寸與麥克風收音 ====================
+function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    boxingState.floorY = Math.min(canvas.height - 92, canvas.height * 0.74);
+    boxingState.arenaLeft = Math.max(50, canvas.width * 0.12);
+    boxingState.arenaRight = Math.min(canvas.width - 50, canvas.width * 0.88);
+    if (bgBuildings.length === 0) initBackground();
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+function updateThresholds() {
+    const base = parseInt(sensitivitySlider.value);
+    walkThreshold = Math.max(6, Math.floor(base * 0.34));
+    jumpThreshold = base;
+    blastThreshold = Math.min(92, Math.floor(base + (100 - base) * 0.55));
+
+    walkMarker.style.left = `${walkThreshold}%`;
+    jumpMarker.style.left = `${jumpThreshold}%`;
+    blastMarker.style.left = `${blastThreshold}%`;
+}
+sensitivitySlider.addEventListener('input', updateThresholds);
+updateThresholds();
+
+async function initMicrophone() {
+    errorBox.classList.add('hidden');
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+                echoCancellation: true,
+                noiseSuppression: true,
+                autoGainControl: false
+            }
+        });
+        ensureAudioContext();
+        analyser = audioContext.createAnalyser();
+        analyser.fftSize = 256;
+        analyser.smoothingTimeConstant = 0.45;
+
+        microphone = audioContext.createMediaStreamSource(stream);
+        microphone.connect(analyser);
+        dataArray = new Uint8Array(analyser.frequencyBinCount);
+
+        isMicActive = true;
+        micStatusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span><span class="text-emerald-400">麥克風收音中</span>`;
+        startGame();
+    } catch (err) {
+        console.error('麥克風存取失敗:', err);
+        errorBox.classList.remove('hidden');
+        errorBox.innerHTML = `⚠️ <strong>無法存取麥克風：</strong>請確認瀏覽器已允許權限（需 HTTPS 環境），或點擊右側按鈕使用鍵盤/觸控模式。`;
+    }
+}
+
+function getMicVolume() {
+    if (!isMicActive || !analyser) return 0;
+    analyser.getByteFrequencyData(dataArray);
+    let sum = 0;
+    const count = Math.floor(dataArray.length * 0.65);
+    for (let i = 0; i < count; i++) sum += dataArray[i];
+    return Math.min(100, Math.round((sum / count / 135) * 100));
+}
+
+// 備用鍵盤與滑鼠/觸控輸入（支援跑酷與拳擊測試）
+window.addEventListener('keydown', (e) => {
+    keyDownMap[e.code] = true;
+
+    if (gameState === 'PLAYING' && (gameMode === 'BOXING' || isBossEncounter)) {
+        if (e.code === 'KeyJ') {
+            e.preventDefault();
+            manualPunchQueued = 'jab';
+        } else if (e.code === 'KeyK') {
+            e.preventDefault();
+            manualPunchQueued = 'hook';
+        } else if (e.code === 'KeyL') {
+            e.preventDefault();
+            manualPunchQueued = 'sonic';
+        } else if (e.code === 'KeyA' || e.code === 'ArrowLeft') {
+            manualDodgeQueued = -1;
+        } else if (e.code === 'KeyD' || e.code === 'ArrowRight') {
+            manualDodgeQueued = 1;
+        }
+        return;
+    }
+
+    if (e.code === 'Space' || e.code === 'ArrowUp') {
+        if (gameState === 'PLAYING') e.preventDefault();
+        isPressingJump = true;
+    }
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyE') {
+        if (gameState === 'PLAYING') e.preventDefault();
+        isPressingBlast = true;
+    }
+});
+
+window.addEventListener('keyup', (e) => {
+    keyDownMap[e.code] = false;
+    if (e.code === 'Space' || e.code === 'ArrowUp') isPressingJump = false;
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyE') isPressingBlast = false;
+});
+
+canvas.addEventListener('mousedown', (e) => {
+    if (gameState === 'PLAYING' && (gameMode === 'BOXING' || isBossEncounter)) {
+        if (e.button === 2) manualPunchQueued = 'sonic';
+        else manualPunchQueued = 'hook';
+        return;
+    }
+    if (e.button === 2) isPressingBlast = true;
+    else isPressingJump = true;
+});
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+window.addEventListener('mouseup', () => {
+    isPressingJump = false;
+    isPressingBlast = false;
+});
+canvas.addEventListener('touchstart', () => {
+    const now = Date.now();
+    if (now - lastTapTime < 260) isPressingBlast = true;
+    lastTapTime = now;
+    isPressingJump = true;
+}, { passive: true });
+window.addEventListener('touchend', () => {
+    isPressingJump = false;
+    isPressingBlast = false;
+});
+
+// 拳擊觸控/測試按鈕綁定
+document.getElementById('btn-touch-dodge-l').addEventListener('click', () => { manualDodgeQueued = -1; });
+document.getElementById('btn-touch-dodge-r').addEventListener('click', () => { manualDodgeQueued = 1; });
+document.getElementById('btn-touch-guard').addEventListener('mousedown', () => { isGuardingInput = true; });
+document.getElementById('btn-touch-guard').addEventListener('mouseup', () => { isGuardingInput = false; });
+document.getElementById('btn-touch-guard').addEventListener('touchstart', () => { isGuardingInput = true; }, { passive: true });
+document.getElementById('btn-touch-guard').addEventListener('touchend', () => { isGuardingInput = false; });
+document.getElementById('btn-touch-jab').addEventListener('click', () => { manualPunchQueued = 'jab'; });
+document.getElementById('btn-touch-hook').addEventListener('click', () => { manualPunchQueued = 'hook'; });
+document.getElementById('btn-touch-sonic').addEventListener('click', () => { manualPunchQueued = 'sonic'; });
+
+// ==================== 6. 關卡地形、多層浮空平台、機關與道具生成 ====================
+function initBackground() {
+    bgBuildings = [];
+    for (let i = 0; i < 28; i++) {
+        bgBuildings.push({
+            x: i * 110,
+            width: 55 + Math.random() * 75,
+            height: 150 + Math.random() * 310,
+            depth: 0.14 + (i % 3) * 0.08,
+            windows: Math.floor(3 + Math.random() * 5)
+        });
+    }
+    rainDrops = [];
+    for (let i = 0; i < 55; i++) {
+        rainDrops.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            len: 12 + Math.random() * 18,
+            speed: 8 + Math.random() * 6
+        });
+    }
+}
+
+function resetWorld() {
+    score = 0;
+    combo = 1;
+    maxCombo = 1;
+    comboTimer = 0;
+    sonicEnergy = 100;
+    screenShake = 0;
+    hitStopFrames = 0;
+    bossCheckpointScore = 500;
+    currentBiome = BIOMES[0];
+
+    scoreDisplay.textContent = '0';
+    comboDisplay.textContent = 'x1';
+    biomeBadge.textContent = currentBiome.name;
+
+    cameraX = 0;
+    platforms = [];
+    obstacles = [];
+    orbs = [];
+    particles = [];
+    shockwaves = [];
+    floatingTexts = [];
+
+    const groundY = canvas.height * 0.72;
+    platforms.push({
+        x: 0,
+        y: groundY,
+        width: 580,
+        height: canvas.height - groundY,
+        layer: 'ground',
+        moving: false,
+        fragile: false,
+        crumbleTimer: 0,
+        broken: false
+    });
+
+    player.width = avatarConfig.size;
+    player.height = avatarConfig.size;
+    player.x = 140;
+    player.y = groundY - player.height;
+    player.vx = 0;
+    player.vy = 0;
+    player.isGrounded = true;
+    player.jumpHoldFrames = 0;
+    player.dashTimer = 0;
+    player.rotation = 0;
+    player.trail = [];
+    player.shield = false;
+    player.magnetTimer = 0;
+    player.slowMoTimer = 0;
+
+    generateWorldUntil(2800);
+}
+
+function generateWorldUntil(targetX) {
+    const groundPlats = platforms.filter(p => p.layer === 'ground');
+    let lastGround = groundPlats[groundPlats.length - 1];
+
+    while (lastGround.x + lastGround.width < targetX) {
+        const diff = Math.min(1, score / 2500);
+        const gap = 80 + Math.random() * (95 + diff * 65);
+        const width = Math.max(190, (320 - diff * 65) + Math.random() * 200);
+        const baseY = canvas.height * 0.72;
+        const y = Math.min(canvas.height - 85, Math.max(canvas.height * 0.52, baseY + (Math.random() - 0.5) * 90));
+
+        const newGround = {
+            x: lastGround.x + lastGround.width + gap,
+            y: y,
+            width: width,
+            height: canvas.height - y,
+            layer: 'ground',
+            moving: false,
+            fragile: false,
+            crumbleTimer: 0,
+            broken: false
+        };
+        platforms.push(newGround);
+
+        // 1. 生成高層浮空平台（支援移動平台與會碎裂的脆弱平台）
+        if (width > 220 && Math.random() > 0.32) {
+            const upperW = 125 + Math.random() * 85;
+            const upperX = newGround.x + (width - upperW) * 0.5;
+            const upperY = newGround.y - 125 - Math.random() * 35;
+            const roll = Math.random();
+            const isMoving = roll > 0.58;
+            const isFragile = !isMoving && roll < 0.28;
+
+            platforms.push({
+                x: upperX,
+                baseX: upperX,
+                y: upperY,
+                width: upperW,
+                height: 16,
+                layer: 'upper',
+                moving: isMoving,
+                fragile: isFragile,
+                crumbleTimer: 0,
+                broken: false,
+                moveRange: 45,
+                moveSpeed: 0.03 + Math.random() * 0.02,
+                phase: Math.random() * Math.PI * 2
+            });
+
+            for (let i = 0; i < 3; i++) {
+                orbs.push({
+                    x: upperX + (upperW * (i + 1)) / 4,
+                    y: upperY - 28,
+                    radius: 8,
+                    type: 'energy',
+                    collected: false,
+                    pulse: i * 0.8
+                });
+            }
+        }
+
+        // 2. 在寬地面上放置障礙物
+        if (width > 240) {
+            const obsRoll = Math.random();
+            const obsX = newGround.x + width * (0.45 + Math.random() * 0.25);
+
+            if (obsRoll < 0.34) {
+                obstacles.push({
+                    type: 'spike',
+                    x: obsX,
+                    y: newGround.y - 26,
+                    width: 44,
+                    height: 26,
+                    broken: false
+                });
+            } else if (obsRoll < 0.68) {
+                obstacles.push({
+                    type: 'wall',
+                    x: obsX,
+                    y: newGround.y - 95,
+                    width: 26,
+                    height: 95,
+                    broken: false
+                });
+            } else {
+                obstacles.push({
+                    type: 'drone',
+                    x: obsX,
+                    baseY: newGround.y - 76,
+                    y: newGround.y - 76,
+                    width: 36,
+                    height: 22,
+                    phase: Math.random() * Math.PI * 2,
+                    broken: false
+                });
+            }
+        }
+
+        // 3. 強化道具或跳躍弧線能量球
+        const itemRoll = Math.random();
+        if (itemRoll < 0.18) {
+            const pTypes = ['shield', 'magnet', 'slowmo'];
+            const chosen = pTypes[Math.floor(Math.random() * pTypes.length)];
+            orbs.push({
+                x: newGround.x + width * 0.25,
+                y: newGround.y - 36,
+                radius: 13,
+                type: chosen,
+                collected: false,
+                pulse: 0
+            });
+        } else {
+            orbs.push({
+                x: lastGround.x + lastGround.width + gap * 0.5,
+                y: Math.min(lastGround.y, newGround.y) - 70,
+                radius: 9,
+                type: 'energy',
+                collected: false,
+                pulse: 0
+            });
+        }
+
+        lastGround = newGround;
+    }
+}
+
+// ==================== 7. 粒子、浮動文字與雙重動態光影計算 ====================
+function spawnParticles(x, y, color, count = 12, speed = 7) {
+    for (let i = 0; i < count; i++) {
+        particles.push({
+            x, y,
+            vx: (Math.random() - 0.5) * speed * 1.4,
+            vy: (Math.random() - 0.7) * speed * 1.4,
+            size: 2.5 + Math.random() * 4.5,
+            color,
+            alpha: 1,
+            decay: 0.022 + Math.random() * 0.025
+        });
+    }
+}
+
+function addFloatingText(x, y, text, color = '#00f3ff') {
+    floatingTexts.push({ x, y, text, color, alpha: 1, vy: -1.4 });
+}
+
+// 尋找任意物體正下方最近的未碎裂平台表面 Y 座標（用於繪製動態接地投影）
+function getGroundSurfaceBelow(x, y, width) {
+    if (gameMode === 'BOXING' || isBossEncounter) {
+        return boxingState.floorY;
+    }
+    let bestY = null;
+    const centerX = x + width * 0.5;
+    for (let plat of platforms) {
+        if (plat.broken) continue;
+        if (centerX >= plat.x - 12 && centerX <= plat.x + plat.width + 12) {
+            if (plat.y >= y - 6) {
+                if (bestY === null || plat.y < bestY) bestY = plat.y;
+            }
+        }
+    }
+    return bestY;
+}
+
+// 繪製雙重光影：1. 正下方接地陰影（隨高度縮放與淡化） + 2. 平行光源投影（向右下方斜向拉伸）
+function drawDynamicShadow(objX, objBottomY, objWidth, maxHeight = 280, tint = '0, 0, 0', stretchX = 1.0) {
+    const surfaceY = getGroundSurfaceBelow(objX, objBottomY, objWidth);
+    if (surfaceY === null) return;
+
+    const dist = Math.max(0, surfaceY - objBottomY);
+    if (dist > maxHeight) return;
+
+    const ratio = 1 - dist / maxHeight; // 1 = 緊貼地面, 0 = 最高處
+    const centerX = objX + objWidth * 0.5;
+
+    ctx.save();
+
+    // (A) 平行光源斜向投影（模擬左上平行光投射到右下方地面，出拳或跳躍時會延伸）
+    const dirLightOffsetX = 14 + (1 - ratio) * 26 + Math.max(0, (stretchX - 1) * 32);
+    const dirLightRadiusX = Math.max(8, (objWidth * 0.65 * stretchX) * (0.45 + ratio * 0.55));
+    ctx.fillStyle = `rgba(${tint}, ${0.34 * ratio})`;
+    ctx.beginPath();
+    ctx.ellipse(centerX + dirLightOffsetX, surfaceY + 2, dirLightRadiusX, 5.5, 0.14, 0, Math.PI * 2);
+    ctx.fill();
+
+    // (B) 正下方接地核心陰影
+    const shadowRadiusX = Math.max(6, (objWidth * 0.58 * Math.min(1.4, stretchX)) * (0.35 + ratio * 0.65));
+    const shadowRadiusY = Math.max(2.5, 6.5 * (0.4 + ratio * 0.6));
+    const alpha = 0.82 * Math.pow(ratio, 1.3);
+
+    const grad = ctx.createRadialGradient(centerX, surfaceY, 1, centerX, surfaceY, shadowRadiusX);
+    grad.addColorStop(0, `rgba(${tint}, ${alpha})`);
+    grad.addColorStop(0.65, `rgba(${tint}, ${alpha * 0.52})`);
+    grad.addColorStop(1, `rgba(${tint}, 0)`);
+
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.ellipse(centerX, surfaceY, shadowRadiusX, shadowRadiusY, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+}
+
+// ==================== 8. 聲控拳擊對戰邏輯更新 ====================
+function triggerPlayerPunch(punchType, computedPower) {
+    const p = boxingState.player;
+    const e = boxingState.enemy;
+    if (p.punchTimer > 4 || p.dodgeTimer > 0) return;
+
+    // 若敵方正在起手蓄力且玩家出拳，可打斷或觸發聲波反震
+    p.punchType = punchType;
+    p.punchPower = computedPower;
+    p.punchHasHit = false;
+    p.guarding = false;
+
+    if (punchType === 'sonic') {
+        p.punchDuration = 22;
+        p.punchTimer = 22;
+        p.punchReach = 185;
+        p.vx = 11.5;
+        p.expression = 'sonic';
+        screenShake = 11;
+        playSynthSound('blast');
+        shockwaves.push({
+            x: p.x + avatarConfig.size,
+            y: p.y + avatarConfig.size * 0.5,
+            radius: 14,
+            maxRadius: 195,
+            alpha: 1,
+            color: '#ff007f'
+        });
+        addFloatingText(p.x + 20, p.y - 26, `🌊 聲波爆拳 PWR ${computedPower}!`, '#ff007f');
+    } else if (punchType === 'hook') {
+        p.punchDuration = 16;
+        p.punchTimer = 16;
+        p.punchReach = 98;
+        p.vx = 6.2;
+        p.expression = 'punch';
+        screenShake = 5;
+        playSynthSound('punchHeavy');
+        addFloatingText(p.x + 15, p.y - 22, `💥 重砲勾拳 PWR ${computedPower}`, '#00f3ff');
+    } else {
+        p.punchDuration = 11;
+        p.punchTimer = 11;
+        p.punchReach = 74;
+        p.vx = 3.8;
+        p.expression = 'punch';
+        playSynthSound('punchLight');
+    }
+
+    // 檢查是否剛好在敵方攻擊出手前瞬間以聲波/重拳反震 (Parry)
+    if (e.aiState === 'WINDUP' && Math.abs(e.x - (p.x + avatarConfig.size)) < 130 && (punchType === 'hook' || punchType === 'sonic')) {
+        e.stagger = Math.min(e.staggerMax, e.stagger + 42);
+        p.resonance = Math.min(100, p.resonance + 22);
+        playSynthSound('parry');
+        addFloatingText(p.x + 20, p.y - 46, '⚡ 聲波反震 PARRY!', '#fde047');
+        spawnParticles(p.x + avatarConfig.size, p.y + 20, '#fde047', 16, 8);
+    }
+
+    boxingState.lastPower = computedPower;
+    boxingState.lastMoveType = punchType.toUpperCase();
+    updateBoxingHUD();
+}
+
+function updateBoxingMode() {
+    const p = boxingState.player;
+    const e = boxingState.enemy;
+    const size = avatarConfig.size;
+
+    // 1. 玩家閃避與格擋輸入
+    if (manualDodgeQueued !== null && p.dodgeTimer <= 0) {
+        p.dodgeTimer = 14;
+        p.dodgeDir = manualDodgeQueued;
+        p.vx = manualDodgeQueued * 9.5;
+        p.guarding = false;
+        manualDodgeQueued = null;
+    }
+
+    const wantsGuard = isGuardingInput || keyDownMap['KeyS'] || keyDownMap['ArrowDown'];
+    if (wantsGuard && p.punchTimer <= 0 && p.dodgeTimer <= 0) {
+        if (!p.guarding) {
+            p.guarding = true;
+            p.guardStartFrame = frameCount;
+            p.expression = 'guard';
+        }
+    } else {
+        p.guarding = false;
+        if (p.punchTimer <= 0 && p.hurtTimer <= 0) p.expression = 'idle';
+    }
+
+    // 2. 麥克風音量或快捷鍵決定出拳 Power 與招式
+    if (manualPunchQueued) {
+        const q = manualPunchQueued;
+        manualPunchQueued = null;
+        const pwr = q === 'sonic' ? 98 : (q === 'hook' ? 68 : 34);
+        triggerPlayerPunch(q, pwr);
+    } else if (currentVolume >= walkThreshold && p.punchTimer <= 0 && p.dodgeTimer <= 0) {
+        const clampedVol = Math.min(100, currentVolume);
+        const computedPower = Math.min(100, Math.max(15, Math.round(((clampedVol - walkThreshold) / Math.max(1, 100 - walkThreshold)) * 85 + 15)));
+        boxingState.lastPower = computedPower;
+
+        if (currentVolume >= blastThreshold && p.resonance >= 55) {
+            p.resonance = Math.max(0, p.resonance - 55);
+            triggerPlayerPunch('sonic', Math.max(85, computedPower));
+        } else if (currentVolume >= jumpThreshold) {
+            p.resonance = Math.min(100, p.resonance + 7);
+            triggerPlayerPunch('hook', Math.max(50, computedPower));
+        } else {
+            p.resonance = Math.min(100, p.resonance + 4.5);
+            triggerPlayerPunch('jab', Math.min(45, computedPower));
+        }
+    } else if (currentVolume < walkThreshold && p.punchTimer <= 0) {
+        // 靜止時緩慢回復共鳴能量
+        p.resonance = Math.min(100, p.resonance + 0.14);
+    }
+
+    // 3. 玩家拳擊判定與命中結算
+    if (p.punchTimer > 0) {
+        p.punchTimer--;
+        const activeWindow = p.punchTimer >= p.punchDuration * 0.35 && p.punchTimer <= p.punchDuration * 0.85;
+        const reachX = p.x + size + p.punchReach;
+        const inRange = (reachX >= e.x) && (p.x <= e.x + e.width + 20);
+
+        if (activeWindow && !p.punchHasHit && inRange && e.aiState !== 'GUARD') {
+            p.punchHasHit = true;
+            hitStopFrames = p.punchType === 'sonic' ? 5 : (p.punchType === 'hook' ? 3 : 1);
+            screenShake = p.punchType === 'sonic' ? 14 : (p.punchType === 'hook' ? 7 : 3);
+
+            const groggyMult = e.groggyTimer > 0 ? 1.55 : 1.0;
+            const powerMult = 0.65 + (p.punchPower / 100) * 0.85;
+            const baseDmg = p.punchType === 'sonic' ? 28 : (p.punchType === 'hook' ? 15 : 7);
+            const finalDmg = Math.max(4, Math.round(baseDmg * powerMult * groggyMult));
+
+            e.hp -= finalDmg;
+            e.hurtTimer = 10;
+            e.vx = p.punchType === 'sonic' ? 12 : (p.punchType === 'hook' ? 6.5 : 3);
+
+            const staggerGain = p.punchType === 'sonic' ? 38 : (p.punchType === 'hook' ? 24 : 11);
+            if (e.groggyTimer <= 0) {
+                e.stagger = Math.min(e.staggerMax, e.stagger + staggerGain);
+                if (e.stagger >= e.staggerMax) {
+                    e.groggyTimer = 120;
+                    e.stagger = 0;
+                    e.aiState = 'GROGGY';
+                    addFloatingText(e.x + e.width / 2, e.y - 36, '💫 破防暈眩 GROGGY!', '#fde047');
+                }
+            }
+
+            boxingState.hitCount++;
+            combo = Math.min(12, boxingState.hitCount);
+            maxCombo = Math.max(maxCombo, combo);
+            score += finalDmg * 10 * Math.max(1, Math.floor(combo / 2) + 1);
+            scoreDisplay.textContent = score;
+            comboDisplay.textContent = `x${combo}`;
+
+            const hitColor = p.punchType === 'sonic' ? '#ff007f' : (p.punchType === 'hook' ? '#00f3ff' : '#34d399');
+            spawnParticles(e.x + 12, e.y + e.height * 0.45, hitColor, p.punchType === 'sonic' ? 26 : 12, 8);
+            addFloatingText(e.x + e.width / 2, e.y - 14, `-${finalDmg}`, hitColor);
+            updateBoxingHUD();
+        } else if (activeWindow && !p.punchHasHit && inRange && e.aiState === 'GUARD') {
+            // 敵方防禦中：重拳或聲波爆拳可震碎防禦！
+            if (p.punchType === 'sonic' || p.punchType === 'hook') {
+                p.punchHasHit = true;
+                e.aiState = 'GROGGY';
+                e.groggyTimer = 85;
+                e.stagger = 0;
+                const chipDmg = Math.round(8 * (p.punchPower / 60));
+                e.hp -= chipDmg;
+                screenShake = 10;
+                playSynthSound('shatter');
+                spawnParticles(e.x, e.y + 20, '#fbbf24', 20, 8);
+                addFloatingText(e.x, e.y - 25, `🔨 震碎防禦 -${chipDmg}!`, '#fbbf24');
+                updateBoxingHUD();
+            } else {
+                p.punchHasHit = true;
+                e.stagger = Math.min(e.staggerMax, e.stagger + 8);
+                playSynthSound('shieldBreak');
+                addFloatingText(e.x, e.y - 16, '🛡️ 敵方格擋', '#94a3b8');
+                updateBoxingHUD();
+            }
+        }
+    } else if (p.hurtTimer <= 0 && !p.guarding) {
+        p.expression = 'idle';
+    }
+
+    // 4. 敵方 AI 行為狀態機
+    if (e.hurtTimer > 0) e.hurtTimer--;
+    if (p.hurtTimer > 0) p.hurtTimer--;
+    if (p.dodgeTimer > 0) p.dodgeTimer--;
+
+    if (e.groggyTimer > 0) {
+        e.groggyTimer--;
+        e.vx *= 0.82;
+        if (e.groggyTimer <= 0) {
+            e.aiState = 'APPROACH';
+            e.stateTimer = 28;
+        }
+    } else {
+        e.stateTimer--;
+        const distToPlayer = e.x - (p.x + size);
+
+        if (e.aiState === 'APPROACH') {
+            if (distToPlayer > 78) {
+                e.vx = -e.speed;
+            } else {
+                e.vx *= 0.7;
+            }
+            if (e.stateTimer <= 0) {
+                if (distToPlayer < 130 && Math.random() < e.guardChance) {
+                    e.aiState = 'GUARD';
+                    e.stateTimer = 42;
+                } else {
+                    e.aiState = 'WINDUP';
+                    e.attackKind = Math.random() < e.heavyChance ? 'heavy' : 'jab';
+                    e.stateTimer = e.attackKind === 'heavy' ? 34 : 22;
+                    e.attackHasHit = false;
+                }
+            }
+        } else if (e.aiState === 'WINDUP') {
+            // 起手預警（畫面上會顯示紅/黃蓄力警示框，方便玩家格擋或閃避）
+            e.vx *= 0.75;
+            if (e.stateTimer <= 0) {
+                e.aiState = 'ATTACK';
+                e.stateTimer = 14;
+                e.vx = e.attackKind === 'heavy' ? -8.5 : -6.2;
+            }
+        } else if (e.aiState === 'ATTACK') {
+            const pHitboxL = p.x + 4;
+            const pHitboxR = p.x + size - 4;
+            const eHitboxL = e.x - (e.attackKind === 'heavy' ? 26 : 14);
+            const eHitboxR = e.x + e.width;
+
+            if (!e.attackHasHit && p.dodgeTimer <= 0 && eHitboxL <= pHitboxR && eHitboxR >= pHitboxL) {
+                e.attackHasHit = true;
+                const rawEnemyDmg = e.attackKind === 'heavy' ? 18 : 10;
+
+                if (p.guarding) {
+                    const isPerfectParry = (frameCount - p.guardStartFrame) <= 18;
+                    if (isPerfectParry) {
+                        e.stagger = Math.min(e.staggerMax, e.stagger + 36);
+                        p.resonance = Math.min(100, p.resonance + 20);
+                        playSynthSound('parry');
+                        screenShake = 8;
+                        addFloatingText(p.x + size / 2, p.y - 34, '✨ 完美格擋 PARRY!', '#38bdf8');
+                        spawnParticles(p.x + size, p.y + size * 0.5, '#38bdf8', 16, 7);
+                    } else {
+                        const chip = Math.max(1, Math.round(rawEnemyDmg * 0.2));
+                        p.hp -= chip;
+                        p.vx = -4.5;
+                        playSynthSound('shieldBreak');
+                        addFloatingText(p.x + size / 2, p.y - 24, `🛡️ 格擋 -${chip}`, '#38bdf8');
+                    }
+                } else {
+                    p.hp -= rawEnemyDmg;
+                    p.hurtTimer = 14;
+                    p.expression = 'hurt';
+                    p.vx = -7.5;
+                    screenShake = 11;
+                    playSynthSound('shatter');
+                    spawnParticles(p.x + size / 2, p.y + size / 2, '#f43f5e', 18, 8);
+                    addFloatingText(p.x + size / 2, p.y - 24, `-${rawEnemyDmg}`, '#f43f5e');
+                }
+                updateBoxingHUD();
+            }
+
+            if (e.stateTimer <= 0) {
+                e.aiState = 'RECOVER';
+                e.stateTimer = 26;
+            }
+        } else if (e.aiState === 'GUARD') {
+            e.vx *= 0.7;
+            if (e.stateTimer <= 0) {
+                e.aiState = 'APPROACH';
+                e.stateTimer = 24;
+            }
+        } else if (e.aiState === 'RECOVER') {
+            e.vx *= 0.8;
+            if (e.stateTimer <= 0) {
+                e.aiState = 'APPROACH';
+                e.stateTimer = e.attackInterval + Math.floor(Math.random() * 18);
+            }
+        }
+    }
+
+    // 5. 擂台水平位移與邊界限制
+    p.x += p.vx;
+    p.vx *= 0.82;
+    e.x += e.vx;
+    e.vx *= 0.82;
+
+    p.x = Math.max(boxingState.arenaLeft, Math.min(boxingState.arenaRight - size, p.x));
+    e.x = Math.max(boxingState.arenaLeft + 40, Math.min(boxingState.arenaRight - e.width, e.x));
+    if (p.x + size > e.x && e.groggyTimer <= 0) {
+        const mid = (p.x + size + e.x) * 0.5;
+        p.x = mid - size;
+        e.x = mid;
+    }
+
+    p.y = boxingState.floorY - size;
+    e.y = boxingState.floorY - e.height;
+
+    // 6. 勝負判定
+    if (e.hp <= 0) {
+        const reward = e.scoreReward;
+        score += reward;
+        scoreDisplay.textContent = score;
+        playSynthSound('powerup');
+        spawnParticles(e.x + e.width / 2, e.y + e.height / 2, e.color, 34, 11);
+        addFloatingText(e.x + e.width / 2, e.y - 30, `🏆 KO 擊倒！+${reward}`, '#fde047');
+
+        if (isBossEncounter) {
+            isBossEncounter = false;
+            bossCheckpointScore += 500;
+            syncModeUI();
+            addFloatingText(p.x + size / 2, p.y - 54, '⚡ Boss 擊破！回到賽博跑道！', '#00f3ff');
+        } else {
+            setupBoxingRound(boxingState.roundIndex + 1, false);
+        }
+    } else if (p.hp <= 0) {
+        updateBoxingHUD();
+        triggerGameOver(`在聲控拳擊擂台中被 ${e.name} 擊倒了！`);
+    }
+}
+
+// ==================== 9. 跑酷冒險核心遊戲邏輯更新 ====================
+function updateRunnerMode() {
+    const timeScale = player.slowMoTimer > 0 ? 0.62 : 1.0;
+    if (player.slowMoTimer > 0) player.slowMoTimer--;
+    if (player.magnetTimer > 0) player.magnetTimer--;
+
+    // 區域色調進階切換
+    const speedBonus = Math.min(2.4, score / 1600);
+    for (let i = BIOMES.length - 1; i >= 0; i--) {
+        if (score >= BIOMES[i].minScore) {
+            if (currentBiome.name !== BIOMES[i].name) {
+                currentBiome = BIOMES[i];
+                biomeBadge.textContent = currentBiome.name;
+                addFloatingText(player.x, player.y - 50, `進入區域：${currentBiome.name}`, currentBiome.primary);
+            }
+            break;
+        }
+    }
+
+    // 連擊計時衰減
+    if (combo > 1) {
+        comboTimer--;
+        if (comboTimer <= 0) {
+            combo = 1;
+            comboDisplay.textContent = 'x1';
+        }
+    }
+
+    // 三段聲控判定
+    if (currentVolume >= blastThreshold && sonicEnergy >= 35 && player.dashTimer <= 0) {
+        sonicEnergy = Math.max(0, sonicEnergy - 38);
+        player.dashTimer = 24;
+        player.vy = Math.min(player.vy, -3.5);
+        screenShake = 10;
+        playSynthSound('blast');
+
+        shockwaves.push({
+            x: player.x + player.width / 2,
+            y: player.y + player.height / 2,
+            radius: 10,
+            maxRadius: 155,
+            alpha: 1,
+            color: '#ff007f'
+        });
+        spawnParticles(player.x, player.y + player.height / 2, '#ff007f', 20, 9);
+        addFloatingText(player.x, player.y - 30, '⚡ 聲波衝刺！', '#ff007f');
+    }
+
+    if (player.dashTimer > 0) {
+        player.dashTimer--;
+        player.vx = (10.5 + speedBonus) * timeScale;
+    } else if (currentVolume >= jumpThreshold) {
+        player.vx = (5.4 + speedBonus) * timeScale;
+        sonicEnergy = Math.min(100, sonicEnergy + 0.12);
+    } else if (currentVolume >= walkThreshold) {
+        player.vx = (4.5 + speedBonus) * timeScale;
+        sonicEnergy = Math.min(100, sonicEnergy + 0.34);
+        if (player.isGrounded && frameCount % 6 === 0) {
+            spawnParticles(player.x, player.y + player.height, currentBiome.primary, 1, 2);
+        }
+    } else {
+        player.vx *= 0.82;
+        if (Math.abs(player.vx) < 0.1) player.vx = 0;
+        sonicEnergy = Math.min(100, sonicEnergy + 0.25);
+    }
+
+    if (currentVolume >= jumpThreshold && player.dashTimer <= 0) {
+        if (player.isGrounded) {
+            player.vy = -11.2;
+            player.isGrounded = false;
+            player.jumpHoldFrames = 1;
+            playSynthSound('jump');
+            spawnParticles(player.x + player.width / 2, player.y + player.height, currentBiome.primary, 12, 5);
+        } else if (player.jumpHoldFrames > 0 && player.jumpHoldFrames < 14 && player.vy < 0) {
+            player.vy -= 0.52;
+            player.jumpHoldFrames++;
+        } else if (player.vy > 0) {
+            player.vy *= 0.91;
+        }
+    } else {
+        player.jumpHoldFrames = 0;
+    }
+
+    energyBar.style.width = `${Math.round(sonicEnergy)}%`;
+    energyText.textContent = `${Math.round(sonicEnergy)}%`;
+    updatePowerupBadges();
+
+    for (let plat of platforms) {
+        if (plat.broken) continue;
+        if (plat.moving) {
+            plat.phase += plat.moveSpeed * timeScale;
+            plat.x = plat.baseX + Math.sin(plat.phase) * plat.moveRange;
+        }
+        if (plat.fragile && plat.crumbleTimer > 0) {
+            plat.crumbleTimer++;
+            if (plat.crumbleTimer > 34) {
+                plat.broken = true;
+                playSynthSound('shatter');
+                spawnParticles(plat.x + plat.width / 2, plat.y + 8, '#fbbf24', 18, 6);
+            }
+        }
+    }
+
+    if (player.dashTimer <= 0) {
+        player.vy += player.gravity * timeScale;
+    } else {
+        player.vy *= 0.85;
+    }
+    player.x += player.vx;
+    player.y += player.vy * timeScale;
+
+    if (!player.isGrounded && player.dashTimer <= 0) {
+        player.rotation += 0.11 * timeScale;
+    } else if (player.dashTimer > 0) {
+        player.rotation = 0.22;
+    } else {
+        player.rotation = 0;
+    }
+
+    if (player.vx > 1 || player.dashTimer > 0) {
+        player.trail.push({
+            x: player.x,
+            y: player.y,
+            rotation: player.rotation,
+            alpha: player.dashTimer > 0 ? 0.75 : 0.35,
+            isDash: player.dashTimer > 0
+        });
+        if (player.trail.length > (player.dashTimer > 0 ? 12 : 6)) player.trail.shift();
+    } else if (player.trail.length > 0) {
+        player.trail.shift();
+    }
+
+    player.isGrounded = false;
+    for (let plat of platforms) {
+        if (plat.broken) continue;
+        if (player.x + player.width * 0.78 > plat.x && player.x + player.width * 0.22 < plat.x + plat.width) {
+            const prevBottom = player.y + player.height - player.vy * timeScale;
+            if (player.vy >= 0 && player.y + player.height >= plat.y && prevBottom <= plat.y + 18) {
+                player.y = plat.y - player.height;
+                player.vy = 0;
+                player.isGrounded = true;
+                if (plat.fragile && plat.crumbleTimer === 0) {
+                    plat.crumbleTimer = 1;
+                }
+            }
+        }
+    }
+
+    for (let obs of obstacles) {
+        if (obs.broken) continue;
+        if (obs.type === 'drone') {
+            obs.phase += 0.055 * timeScale;
+            obs.y = obs.baseY + Math.sin(obs.phase) * 32;
+        }
+
+        const pad = 5;
+        const hit = (
+            player.x + player.width - pad > obs.x + pad &&
+            player.x + pad < obs.x + obs.width - pad &&
+            player.y + player.height - pad > obs.y + pad &&
+            player.y + pad < obs.y + obs.height - pad
+        );
+
+        if (hit) {
+            if (player.dashTimer > 0) {
+                obs.broken = true;
+                hitStopFrames = 4;
+                screenShake = 12;
+                playSynthSound('shatter');
+                const bonus = 150 * combo;
+                score += bonus;
+                combo = Math.min(8, combo + 1);
+                maxCombo = Math.max(maxCombo, combo);
+                comboTimer = 240;
+                comboDisplay.textContent = `x${combo}`;
+
+                const color = obs.type === 'wall' ? '#ff007f' : '#fbbf24';
+                spawnParticles(obs.x + obs.width / 2, obs.y + obs.height / 2, color, 26, 10);
+                addFloatingText(obs.x, obs.y - 20, `震碎 +${bonus}!`, color);
+            } else if (player.shield) {
+                obs.broken = true;
+                player.shield = false;
+                screenShake = 10;
+                playSynthSound('shieldBreak');
+                spawnParticles(player.x + player.width / 2, player.y + player.height / 2, '#38bdf8', 22, 8);
+                addFloatingText(player.x, player.y - 25, '🛡️ 護盾抵擋！', '#38bdf8');
+            } else {
+                const reasonMap = {
+                    spike: '踩到高壓雷射地刺了！',
+                    wall: '撞上共鳴水晶牆！（需大喊發動聲波衝刺震碎它）',
+                    drone: '與巡邏無人機發生碰撞！'
+                };
+                triggerGameOver(reasonMap[obs.type] || '撞上賽博障礙物了！');
+                return;
+            }
+        }
+    }
+
+    for (let orb of orbs) {
+        if (orb.collected) continue;
+        orb.pulse += 0.09;
+
+        const px = player.x + player.width / 2;
+        const py = player.y + player.height / 2;
+        const dx = px - orb.x;
+        const dy = py - orb.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+
+        if (player.magnetTimer > 0 && dist < 245) {
+            orb.x += (dx / dist) * 8.5;
+            orb.y += (dy / dist) * 8.5;
+        }
+
+        if (dist < player.width * 0.72 + orb.radius) {
+            orb.collected = true;
+            if (orb.type === 'energy') {
+                sonicEnergy = Math.min(100, sonicEnergy + 16);
+                combo = Math.min(8, combo + 1);
+                maxCombo = Math.max(maxCombo, combo);
+                comboTimer = 220;
+                comboDisplay.textContent = `x${combo}`;
+                score += 30 * combo;
+                playSynthSound('orb');
+                spawnParticles(orb.x, orb.y, '#ffd700', 10, 5);
+            } else {
+                playSynthSound('powerup');
+                score += 100 * combo;
+                if (orb.type === 'shield') {
+                    player.shield = true;
+                    addFloatingText(orb.x, orb.y - 20, '🛡️ 獲得能量護盾', '#38bdf8');
+                    spawnParticles(orb.x, orb.y, '#38bdf8', 18, 7);
+                } else if (orb.type === 'magnet') {
+                    player.magnetTimer = 480;
+                    addFloatingText(orb.x, orb.y - 20, '🧲 磁力吸附啟動', '#a855f7');
+                    spawnParticles(orb.x, orb.y, '#a855f7', 18, 7);
+                } else if (orb.type === 'slowmo') {
+                    player.slowMoTimer = 360;
+                    addFloatingText(orb.x, orb.y - 20, '⏳ 子彈時間減速', '#fbbf24');
+                    spawnParticles(orb.x, orb.y, '#fbbf24', 18, 7);
+                }
+            }
+        }
+    }
+
+    const targetCamX = player.x - canvas.width * 0.24;
+    if (targetCamX > cameraX) {
+        score += Math.floor((targetCamX - cameraX) * 0.12);
+        cameraX = targetCamX;
+    }
+    scoreDisplay.textContent = score;
+
+    // 跑酷模式每隔 500 分觸發拳擊 Boss 遭遇戰
+    if (score >= bossCheckpointScore && !isBossEncounter) {
+        isBossEncounter = true;
+        const bossTier = Math.floor((bossCheckpointScore - 500) / 500);
+        setupBoxingRound(bossTier, true);
+        syncModeUI();
+        addFloatingText(player.x + 60, player.y - 60, '🥊 拳擊 Boss 遭遇！用聲量擊倒他！', '#ff007f');
+        return;
+    }
+
+    generateWorldUntil(cameraX + canvas.width + 1100);
+    const cleanupX = cameraX - 400;
+    platforms = platforms.filter(p => p.x + p.width > cleanupX);
+    obstacles = obstacles.filter(o => o.x + o.width > cleanupX);
+    orbs = orbs.filter(o => o.x + 30 > cleanupX);
+
+    if (player.y > canvas.height + 70) {
+        triggerGameOver('掉進賽博深淵裡了！');
+    }
+}
+
+function update() {
+    frameCount++;
+
+    if (hitStopFrames > 0) {
+        hitStopFrames--;
+        return;
+    }
+
+    // 1. 取得音量
+    if (isMicActive) {
+        currentVolume = getMicVolume();
+    } else if (isPressingBlast) {
+        currentVolume = 90;
+    } else if (isPressingJump) {
+        currentVolume = jumpThreshold + 16;
+    } else {
+        currentVolume = Math.max(0, currentVolume - 7);
+    }
+
+    peakVolume = Math.max(peakVolume * 0.96, currentVolume);
+    volumeBar.style.width = `${currentVolume}%`;
+    volumePercent.textContent = `${currentVolume}%`;
+
+    // 雨絲背景動畫
+    for (let r of rainDrops) {
+        r.y += r.speed;
+        r.x -= r.speed * 0.25;
+        if (r.y > canvas.height) {
+            r.y = -20;
+            r.x = Math.random() * canvas.width;
+        }
+    }
+
+    if (gameState !== 'PLAYING') return;
+
+    if (gameMode === 'BOXING' || isBossEncounter) {
+        updateBoxingMode();
+    } else {
+        updateRunnerMode();
+    }
+
+    // 更新粒子、衝擊波與浮動文字
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.alpha -= p.decay;
+        if (p.alpha <= 0) particles.splice(i, 1);
+    }
+    for (let i = shockwaves.length - 1; i >= 0; i--) {
+        const sw = shockwaves[i];
+        sw.radius += 9;
+        sw.alpha -= 0.045;
+        if (sw.alpha <= 0) shockwaves.splice(i, 1);
+    }
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y += ft.vy;
+        ft.alpha -= 0.018;
+        if (ft.alpha <= 0) floatingTexts.splice(i, 1);
+    }
+}
+
+function updatePowerupBadges() {
+    let html = '';
+    if (player.shield) {
+        html += `<span class="px-1.5 py-0.5 rounded bg-sky-500/25 border border-sky-400 text-sky-300 text-[10px] font-bold">🛡️護盾</span>`;
+    }
+    if (player.magnetTimer > 0) {
+        html += `<span class="px-1.5 py-0.5 rounded bg-purple-500/25 border border-purple-400 text-purple-300 text-[10px] font-bold">🧲${Math.ceil(player.magnetTimer / 60)}s</span>`;
+    }
+    if (player.slowMoTimer > 0) {
+        html += `<span class="px-1.5 py-0.5 rounded bg-amber-500/25 border border-amber-400 text-amber-300 text-[10px] font-bold">⏳${Math.ceil(player.slowMoTimer / 60)}s</span>`;
+    }
+    powerupBadges.innerHTML = html;
+}
+
+// ==================== 10. 主渲染引擎 (含雙重動態光影、拳擊擂台與自訂頭像) ====================
+function drawBoxingScene() {
+    const p = boxingState.player;
+    const e = boxingState.enemy;
+    const size = avatarConfig.size;
+    const floorY = boxingState.floorY;
+
+    // 1. 擂台聚光燈光束（自左上方平行光斜射而下）
+    ctx.save();
+    const beamGrad = ctx.createLinearGradient(0, 0, canvas.width * 0.75, floorY);
+    beamGrad.addColorStop(0, 'rgba(0, 243, 255, 0.14)');
+    beamGrad.addColorStop(0.6, 'rgba(255, 0, 127, 0.05)');
+    beamGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.moveTo(canvas.width * 0.1, 0);
+    ctx.lineTo(canvas.width * 0.45, 0);
+    ctx.lineTo(canvas.width * 0.92, floorY);
+    ctx.lineTo(canvas.width * 0.22, floorY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // 2. 賽博拳擊擂台地板與透視格線
+    const fGrad = ctx.createLinearGradient(0, floorY, 0, canvas.height);
+    fGrad.addColorStop(0, '#141e3a');
+    fGrad.addColorStop(1, '#04060e');
+    ctx.fillStyle = fGrad;
+    ctx.fillRect(0, floorY, canvas.width, canvas.height - floorY);
+
+    ctx.save();
+    ctx.shadowBlur = 14;
+    ctx.shadowColor = currentBiome.primary;
+    ctx.fillStyle = currentBiome.primary;
+    ctx.fillRect(boxingState.arenaLeft, floorY, boxingState.arenaRight - boxingState.arenaLeft, 4);
+    ctx.restore();
+
+    // 地板透視線條
+    ctx.strokeStyle = 'rgba(0, 243, 255, 0.12)';
+    ctx.lineWidth = 1;
+    for (let gx = boxingState.arenaLeft; gx <= boxingState.arenaRight; gx += 48) {
+        ctx.beginPath();
+        ctx.moveTo(gx, floorY + 4);
+        ctx.lineTo(gx - 26, canvas.height);
+        ctx.stroke();
+    }
+
+    // 3. 玩家與敵方的雙重動態影子（隨出拳延伸拉伸）
+    const pStretch = p.punchTimer > 0 ? (p.punchType === 'sonic' ? 1.65 : 1.3) : 1.0;
+    drawDynamicShadow(p.x, p.y + size, size, 240, '0, 0, 0', pStretch);
+    drawDynamicShadow(e.x, e.y + e.height, e.width, 240, '0, 0, 0', e.aiState === 'ATTACK' ? 1.35 : 1.0);
+
+    // 4. 繪製敵方格鬥家
+    ctx.save();
+    const eGlow = e.aiState === 'WINDUP' ? '#fde047' : (e.groggyTimer > 0 ? '#a855f7' : e.color);
+    ctx.shadowBlur = e.aiState === 'WINDUP' ? 24 : 15;
+    ctx.shadowColor = eGlow;
+    ctx.fillStyle = e.hurtTimer > 0 ? '#ffffff' : '#161b33';
+    ctx.strokeStyle = eGlow;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(e.x, e.y, e.width, e.height, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    // 敵方護目鏡與狀態提示
+    ctx.fillStyle = e.color;
+    ctx.fillRect(e.x + 8, e.y + 13, 18, 8);
+    if (e.aiState === 'GUARD') {
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(e.x - 6, e.y - 4);
+        ctx.lineTo(e.x - 6, e.y + e.height + 4);
+        ctx.stroke();
+    } else if (e.aiState === 'WINDUP') {
+        ctx.fillStyle = '#fde047';
+        ctx.font = '900 12px "Noto Sans TC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(e.attackKind === 'heavy' ? '⚠️ 重拳蓄力!' : '⚡ 起手!', e.x + e.width / 2, e.y - 12);
+    } else if (e.groggyTimer > 0) {
+        ctx.fillStyle = '#fde047';
+        ctx.font = '900 12px "Noto Sans TC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('💫 破防暈眩', e.x + e.width / 2, e.y - 12);
+    }
+    ctx.restore();
+
+    // 5. 繪製玩家本體（自訂照片或預設機器人）
+    drawCharacterSprite(
+        ctx,
+        p.x + size / 2,
+        p.y + size / 2,
+        size,
+        p.punchTimer > 0 ? 0.08 : 0,
+        p.punchType === 'sonic',
+        player.shield,
+        currentBiome.primary,
+        p.expression
+    );
+
+    // 6. 繪製玩家出拳拳套與聲波拳影（大小與顏色隨 Power 變化）
+    if (p.punchTimer > 0) {
+        const progress = 1 - (p.punchTimer / p.punchDuration);
+        const ext = Math.sin(progress * Math.PI) * p.punchReach;
+        const fistX = p.x + size + ext;
+        const fistY = p.y + size * 0.5;
+        const fistRadius = 9 + (p.punchPower / 100) * 11;
+        const fistColor = p.punchType === 'sonic' ? '#ff007f' : (p.punchType === 'hook' ? '#00f3ff' : '#34d399');
+
+        ctx.save();
+        ctx.strokeStyle = fistColor;
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(p.x + size * 0.7, fistY);
+        ctx.lineTo(fistX, fistY);
+        ctx.stroke();
+
+        ctx.shadowBlur = 20;
+        ctx.shadowColor = fistColor;
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = fistColor;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(fistX, fistY, fistRadius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+    }
+}
+
+function draw() {
+    // 1. 背景漸層天空
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    skyGrad.addColorStop(0, currentBiome.skyTop);
+    skyGrad.addColorStop(1, currentBiome.skyBot);
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // 遠景霓虹光暈太陽/月亮
+    ctx.save();
+    const sunX = canvas.width * 0.76;
+    const sunY = canvas.height * 0.24;
+    const sunGrad = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 150);
+    sunGrad.addColorStop(0, 'rgba(255, 255, 255, 0.35)');
+    sunGrad.addColorStop(0.35, currentBiome.secondary + '44');
+    sunGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = sunGrad;
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 150, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 2. 視差滾動賽博城市剪影
+    const bgScrollX = (gameMode === 'BOXING' || isBossEncounter) ? frameCount * 0.45 : cameraX;
+    for (let b of bgBuildings) {
+        const screenX = ((b.x - bgScrollX * b.depth) % (canvas.width + 400) + (canvas.width + 400)) % (canvas.width + 400) - 150;
+        const bTop = canvas.height - b.height;
+        ctx.fillStyle = 'rgba(10, 15, 32, 0.78)';
+        ctx.fillRect(screenX, bTop, b.width, b.height);
+
+        ctx.fillStyle = currentBiome.primary + '55';
+        ctx.fillRect(screenX, bTop, b.width, 3);
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+        for (let w = 1; w <= b.windows; w++) {
+            ctx.fillRect(screenX + 10, bTop + w * 28, b.width - 20, 4);
+        }
+    }
+
+    // 賽博微雨粒子
+    ctx.strokeStyle = currentBiome.primary + '25';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let r of rainDrops) {
+        ctx.moveTo(r.x, r.y);
+        ctx.lineTo(r.x - r.len * 0.25, r.y + r.len);
+    }
+    ctx.stroke();
+
+    // 螢幕震動偏移計算
+    let shakeX = 0;
+    let shakeY = 0;
+    if (screenShake > 0) {
+        shakeX = (Math.random() - 0.5) * screenShake;
+        shakeY = (Math.random() - 0.5) * screenShake;
+        screenShake *= 0.84;
+        if (screenShake < 0.4) screenShake = 0;
+    }
+
+    if (gameMode === 'BOXING' || isBossEncounter) {
+        ctx.save();
+        ctx.translate(shakeX, shakeY);
+        drawBoxingScene();
+    } else {
+        // 跑酷模式世界攝影機座標
+        ctx.save();
+        ctx.translate(-cameraX + shakeX, shakeY);
+
+        for (let plat of platforms) {
+            if (plat.broken) continue;
+
+            if (plat.layer === 'upper') {
+                drawDynamicShadow(plat.x, plat.y + plat.height, plat.width, 320, '0, 0, 0', 1.0);
+
+                const jitterX = (plat.fragile && plat.crumbleTimer > 0) ? (Math.random() - 0.5) * 5 : 0;
+                const platColor = plat.fragile ? '#fbbf24' : (plat.moving ? '#a855f7' : currentBiome.primary);
+
+                ctx.save();
+                ctx.shadowBlur = 12;
+                ctx.shadowColor = platColor;
+                ctx.fillStyle = '#0f172a';
+                ctx.beginPath();
+                ctx.roundRect(plat.x + jitterX, plat.y, plat.width, plat.height, 8);
+                ctx.fill();
+
+                ctx.lineWidth = 2.5;
+                ctx.strokeStyle = platColor;
+                ctx.stroke();
+                ctx.restore();
+            } else {
+                const pGrad = ctx.createLinearGradient(0, plat.y, 0, plat.y + plat.height);
+                pGrad.addColorStop(0, '#131c38');
+                pGrad.addColorStop(1, '#050814');
+                ctx.fillStyle = pGrad;
+                ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
+
+                ctx.save();
+                ctx.shadowBlur = 12;
+                ctx.shadowColor = currentBiome.primary;
+                ctx.fillStyle = currentBiome.primary;
+                ctx.fillRect(plat.x, plat.y, plat.width, 4);
+                ctx.restore();
+
+                ctx.strokeStyle = 'rgba(0, 243, 255, 0.08)';
+                ctx.lineWidth = 1;
+                for (let gx = plat.x + 30; gx < plat.x + plat.width; gx += 40) {
+                    ctx.beginPath();
+                    ctx.moveTo(gx, plat.y + 4);
+                    ctx.lineTo(gx - 20, plat.y + plat.height);
+                    ctx.stroke();
+                }
+            }
+        }
+
+        for (let obs of obstacles) {
+            if (obs.broken) continue;
+
+            if (obs.type === 'spike') {
+                ctx.save();
+                ctx.shadowBlur = 14;
+                ctx.shadowColor = '#f43f5e';
+                ctx.fillStyle = '#f43f5e';
+                const spikesCount = 3;
+                const sw = obs.width / spikesCount;
+                for (let i = 0; i < spikesCount; i++) {
+                    ctx.beginPath();
+                    ctx.moveTo(obs.x + i * sw, obs.y + obs.height);
+                    ctx.lineTo(obs.x + (i + 0.5) * sw, obs.y);
+                    ctx.lineTo(obs.x + (i + 1) * sw, obs.y + obs.height);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+                ctx.restore();
+            } else if (obs.type === 'wall') {
+                ctx.save();
+                ctx.shadowBlur = 18;
+                ctx.shadowColor = '#ff007f';
+                const wGrad = ctx.createLinearGradient(obs.x, obs.y, obs.x + obs.width, obs.y + obs.height);
+                wGrad.addColorStop(0, 'rgba(255, 0, 127, 0.85)');
+                wGrad.addColorStop(0.5, 'rgba(244, 114, 182, 0.45)');
+                wGrad.addColorStop(1, 'rgba(255, 0, 127, 0.9)');
+                ctx.fillStyle = wGrad;
+                ctx.beginPath();
+                ctx.roundRect(obs.x, obs.y, obs.width, obs.height, 6);
+                ctx.fill();
+
+                ctx.strokeStyle = '#fbcfe8';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                ctx.restore();
+            } else if (obs.type === 'drone') {
+                drawDynamicShadow(obs.x, obs.y + obs.height, obs.width, 220, '255, 0, 127', 1.0);
+
+                ctx.save();
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = '#ff007f';
+                ctx.fillStyle = '#1e1b4b';
+                ctx.strokeStyle = '#ff007f';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.roundRect(obs.x, obs.y, obs.width, obs.height, 10);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = '#fde047';
+                ctx.beginPath();
+                ctx.arc(obs.x + 10, obs.y + obs.height / 2, 4, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        for (let orb of orbs) {
+            if (orb.collected) continue;
+            const floatY = orb.y + Math.sin(orb.pulse) * 4;
+            drawDynamicShadow(orb.x - orb.radius, floatY + orb.radius, orb.radius * 2, 180, '0, 0, 0', 1.0);
+
+            ctx.save();
+            if (orb.type === 'energy') {
+                ctx.shadowBlur = 14;
+                ctx.shadowColor = '#ffd700';
+                ctx.fillStyle = '#fde047';
+                ctx.beginPath();
+                ctx.arc(orb.x, floatY, orb.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(orb.x - 2, floatY - 2, orb.radius * 0.35, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                const colorMap = { shield: '#38bdf8', magnet: '#a855f7', slowmo: '#fbbf24' };
+                const iconMap = { shield: '🛡️', magnet: '🧲', slowmo: '⏳' };
+                const c = colorMap[orb.type];
+                ctx.shadowBlur = 18;
+                ctx.shadowColor = c;
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+                ctx.strokeStyle = c;
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.arc(orb.x, floatY, orb.radius + 3, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.font = '14px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(iconMap[orb.type], orb.x, floatY + 1);
+            }
+            ctx.restore();
+        }
+
+        // 主角雙重動態影子
+        drawDynamicShadow(player.x, player.y + player.height, player.width, 300, '0, 0, 0', player.dashTimer > 0 ? 1.45 : 1.0);
+
+        // 主角殘影軌跡
+        for (let i = 0; i < player.trail.length; i++) {
+            const t = player.trail[i];
+            const ratio = (i + 1) / player.trail.length;
+            ctx.save();
+            ctx.globalAlpha = t.alpha * ratio * 0.45;
+            ctx.translate(t.x + player.width / 2, t.y + player.height / 2);
+            ctx.rotate(t.rotation);
+            ctx.fillStyle = t.isDash ? '#ff007f' : currentBiome.primary;
+            ctx.beginPath();
+            if (avatarConfig.shape === 'circle') {
+                ctx.arc(0, 0, (player.width / 2) * (0.6 + ratio * 0.4), 0, Math.PI * 2);
+            } else {
+                const s = player.width * (0.6 + ratio * 0.4);
+                ctx.roundRect(-s / 2, -s / 2, s, s, 8);
+            }
+            ctx.fill();
+            ctx.restore();
+        }
+
+        // 主角本體（自訂照片或預設機器人）
+        drawCharacterSprite(
+            ctx,
+            player.x + player.width / 2,
+            player.y + player.height / 2,
+            player.width,
+            player.rotation,
+            player.dashTimer > 0,
+            player.shield,
+            currentBiome.primary,
+            player.dashTimer > 0 ? 'sonic' : 'idle'
+        );
+    }
+
+    // 繪製衝擊波、粒子與浮動加分文字
+    for (let sw of shockwaves) {
+        ctx.save();
+        ctx.strokeStyle = sw.color;
+        ctx.globalAlpha = sw.alpha;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    for (let p of particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.alpha);
+        ctx.fillStyle = p.color;
+        ctx.shadowBlur = 8;
+        ctx.shadowColor = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    for (let ft of floatingTexts) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, ft.alpha);
+        ctx.font = '900 15px "Noto Sans TC", sans-serif';
+        ctx.fillStyle = ft.color;
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = ft.color;
+        ctx.textAlign = 'center';
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+    }
+
+    ctx.restore();
+}
+
+// ==================== 11. 遊戲流程控制與主迴圈 ====================
+function startGame() {
+    startModal.classList.add('hidden');
+    gameoverModal.classList.add('hidden');
+    fallbackHint.classList.remove('hidden');
+    isBossEncounter = false;
+    syncModeUI();
+    resetWorld();
+    if (gameMode === 'BOXING') {
+        setupBoxingRound(0, false);
+    }
+    gameState = 'PLAYING';
+}
+
+function triggerGameOver(reason) {
+    gameState = 'GAMEOVER';
+    screenShake = 16;
+    playSynthSound('shatter');
+    spawnParticles(player.x + player.width / 2, player.y + player.height / 2, '#ff007f', 35, 11);
+
+    if (score > highScore) {
+        highScore = score;
+        localStorage.setItem('sonicJumper3HighScore', highScore);
+        highscoreDisplay.textContent = highScore;
+    }
+
+    gameoverReason.textContent = reason;
+    finalScoreDisplay.textContent = score;
+    finalComboDisplay.textContent = `x${maxCombo}`;
+    finalHighscoreDisplay.textContent = highScore;
+
+    setTimeout(() => {
+        gameoverModal.classList.remove('hidden');
+    }, 380);
+}
+
+btnStartMic.addEventListener('click', initMicrophone);
+btnStartTouch.addEventListener('click', () => {
+    isMicActive = false;
+    micStatusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-cyan-400"></span><span class="text-cyan-300">鍵盤 / 觸控模式</span>`;
+    startGame();
+});
+btnRestart.addEventListener('click', startGame);
+
+function gameLoop() {
+    update();
+    draw();
+    requestAnimationFrame(gameLoop);
+}
+
+// 初始化讀取儲存的頭像、同步模式並啟動主迴圈
+window.onload = function () {
+    loadSavedAvatarConfig();
+    syncModeUI();
+    resetWorld();
+    setupBoxingRound(0, false);
+    gameLoop();
+};
+</script>
+</body>
+</html>
