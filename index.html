@@ -1,0 +1,3191 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>聲波衝刺：聲控拳擊賽博版 (Sonic Boxer & Jumper)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #060812;
+            color: #ffffff;
+            font-family: 'Noto Sans TC', sans-serif;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+        .font-tech {
+            font-family: 'Orbitron', 'Noto Sans TC', sans-serif;
+        }
+        .neon-text-cyan {
+            text-shadow: 0 0 8px rgba(0, 243, 255, 0.85), 0 0 22px rgba(0, 243, 255, 0.45);
+        }
+        .neon-text-pink {
+            text-shadow: 0 0 8px rgba(255, 0, 127, 0.85), 0 0 22px rgba(255, 0, 127, 0.45);
+        }
+        .btn-neon {
+            background: linear-gradient(135deg, #00f3ff 0%, #0066ff 100%);
+            box-shadow: 0 0 18px rgba(0, 243, 255, 0.45);
+            transition: all 0.18s ease;
+        }
+        .btn-neon:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0 26px rgba(0, 243, 255, 0.85);
+        }
+        .btn-neon:active {
+            transform: translateY(1px);
+        }
+        .btn-pink {
+            background: linear-gradient(135deg, #ff007f 0%, #7928ca 100%);
+            box-shadow: 0 0 18px rgba(255, 0, 127, 0.45);
+            transition: all 0.18s ease;
+        }
+        .btn-pink:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0 26px rgba(255, 0, 127, 0.85);
+        }
+        .btn-gold {
+            background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
+            box-shadow: 0 0 16px rgba(245, 158, 11, 0.4);
+            transition: all 0.18s ease;
+        }
+        .btn-gold:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0 24px rgba(245, 158, 11, 0.75);
+        }
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 14px;
+            width: 14px;
+            border-radius: 50%;
+            background: #00f3ff;
+            cursor: pointer;
+            margin-top: -5px;
+            box-shadow: 0 0 10px #00f3ff;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 3px;
+        }
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .drop-active {
+            border-color: #00f3ff !important;
+            background-color: rgba(0, 243, 255, 0.14) !important;
+            transform: scale(1.01);
+        }
+        .mode-pill-active {
+            background: linear-gradient(135deg, rgba(0, 243, 255, 0.22), rgba(255, 0, 127, 0.22));
+            border-color: #00f3ff;
+            color: #ffffff;
+            box-shadow: 0 0 16px rgba(0, 243, 255, 0.28);
+        }
+        /* 自訂細捲軸 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.6);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(56, 189, 248, 0.45);
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- 頂部狀態、任務目標、逃生出口與外觀設定列 (HUD) -->
+    <header class="absolute top-0 left-0 right-0 z-10 p-2 md:p-3.5 flex flex-wrap justify-between items-start pointer-events-none gap-2">
+        <!-- 左側：聲波闖關 (Sonic Jumper) HUD + 扇區進度 + 即時懸賞任務 -->
+        <div id="runner-hud-left" class="flex flex-col gap-1.5 pointer-events-auto max-w-xs sm:max-w-sm">
+            <div class="bg-slate-900/85 backdrop-blur-md border border-cyan-500/35 rounded-2xl px-3 py-2 shadow-lg flex items-center gap-3">
+                <div>
+                    <div class="text-[10px] text-cyan-400 font-bold tracking-wider">目前分數</div>
+                    <div id="score-display" class="text-lg md:text-2xl font-black font-tech text-white neon-text-cyan">0</div>
+                </div>
+                <div class="h-7 w-[1px] bg-slate-700"></div>
+                <div>
+                    <div class="text-[10px] text-amber-300 font-bold tracking-wider">聲能幣 CR</div>
+                    <div id="credits-display-runner" class="text-base md:text-xl font-black font-tech text-amber-300">0</div>
+                </div>
+                <div class="h-7 w-[1px] bg-slate-700"></div>
+                <div>
+                    <div class="text-[10px] text-pink-400 font-bold tracking-wider">COMBO</div>
+                    <div id="combo-display" class="text-base md:text-xl font-black font-tech text-pink-300">x1</div>
+                </div>
+            </div>
+
+            <!-- 扇區推進條 + 聲波衝刺能量 + 超載音爆按鈕 -->
+            <div class="bg-slate-900/85 backdrop-blur-md border border-slate-700/80 rounded-xl px-3 py-2 shadow-lg flex flex-col gap-1.5">
+                <div>
+                    <div class="flex justify-between text-[10px] font-bold mb-0.5">
+                        <span id="stage-progress-label" class="text-cyan-300">S-01 扇區推進</span>
+                        <span id="stage-progress-pct" class="font-tech text-amber-300">0%</span>
+                    </div>
+                    <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+                        <div id="stage-progress-bar" class="h-full w-0 bg-gradient-to-r from-cyan-400 to-amber-400 transition-all duration-150"></div>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <div class="flex-1">
+                        <div class="flex justify-between text-[10px] font-bold mb-0.5">
+                            <span class="text-pink-400">⚡ 聲波衝刺 / 超載音爆</span>
+                            <span id="energy-text" class="font-tech text-cyan-300">100%</span>
+                        </div>
+                        <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+                            <div id="energy-bar" class="h-full w-full bg-gradient-to-r from-cyan-400 via-purple-500 to-pink-500 transition-all duration-100"></div>
+                        </div>
+                    </div>
+                    <button id="btn-overdrive-blast" type="button" disabled class="px-2.5 py-1 rounded-lg bg-slate-800 border border-pink-500/40 text-[10px] font-black text-pink-300 opacity-50 cursor-pointer transition">
+                        💥 音爆
+                    </button>
+                </div>
+
+                <div id="powerup-badges" class="flex items-center gap-1.5 min-h-[18px]"></div>
+            </div>
+
+            <!-- 3 項即時懸賞任務目標卡片 -->
+            <div id="mission-tracker-runner" class="bg-slate-900/85 backdrop-blur-md border border-amber-500/30 rounded-xl px-3 py-2 shadow-lg">
+                <div class="flex justify-between items-center mb-1">
+                    <span class="text-[10px] font-black text-amber-300 tracking-wider">🎯 本局懸賞目標</span>
+                    <span id="mission-stars-preview" class="text-[10px] font-tech text-cyan-300">+獎勵</span>
+                </div>
+                <ul id="mission-list-runner" class="space-y-1 text-[11px]"></ul>
+            </div>
+        </div>
+
+        <!-- 中央：1v1 聲控拳擊對戰 HUD（含段位、任務、甜區提示與安全逃生鍵） -->
+        <div id="boxing-hud-top" class="hidden flex-1 max-w-4xl mx-auto bg-slate-900/90 backdrop-blur-md border border-cyan-500/35 rounded-2xl px-3.5 py-2.5 shadow-2xl pointer-events-auto">
+            <div class="flex flex-wrap items-center justify-between mb-1.5 pb-1.5 border-b border-slate-800 gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span id="boxer-rank-badge" class="text-[11px] font-tech px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-200 font-bold">段位 I</span>
+                    <span id="boxer-round-badge" class="text-[11px] font-tech px-2 py-0.5 rounded-full bg-pink-500/20 border border-pink-500/40 text-pink-300 font-bold">R1</span>
+                    <span id="boxer-tier-label" class="text-[11px] font-bold text-cyan-300">招式：待命</span>
+                    <span id="boxer-combo-badge" class="text-xs font-black font-tech text-amber-300">0 HIT</span>
+                    <span id="boxer-power-readout" class="text-xs font-tech text-emerald-300">PWR 0</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button id="btn-boxer-rematch" type="button" class="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-cyan-500/40 text-[11px] font-bold text-cyan-200 cursor-pointer transition">
+                        🔄 重開
+                    </button>
+                    <button id="btn-exit-boxing" type="button" class="px-3 py-1 rounded-xl bg-rose-600/90 hover:bg-rose-500 border border-rose-300/60 text-[11px] font-black text-white cursor-pointer transition shadow">
+                        🚪 退出對戰 (ESC)
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-11 items-center gap-2 md:gap-4 mb-2">
+                <!-- 玩家血量與蓄力 -->
+                <div class="col-span-5">
+                    <div class="flex justify-between items-baseline mb-1">
+                        <span class="text-xs md:text-sm font-black text-cyan-300 truncate">玩家格鬥家</span>
+                        <span id="boxer-player-hp-text" class="text-[11px] font-tech text-white">100 / 100</span>
+                    </div>
+                    <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden border border-slate-700 mb-1">
+                        <div id="boxer-player-hp-bar" class="h-full w-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all duration-100"></div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-[10px] text-amber-300 font-bold whitespace-nowrap">超載蓄力</span>
+                        <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+                            <div id="boxer-resonance-bar" class="h-full w-0 bg-gradient-to-r from-amber-400 via-pink-500 to-cyan-300 transition-all duration-100"></div>
+                        </div>
+                        <span id="boxer-resonance-text" class="text-[10px] font-tech text-amber-300">0%</span>
+                    </div>
+                </div>
+
+                <div class="col-span-1 text-center font-tech font-black text-xs text-slate-400">VS</div>
+
+                <!-- 敵方格鬥家血量與破防暈眩條 -->
+                <div class="col-span-5">
+                    <div class="flex justify-between items-baseline mb-1">
+                        <span id="boxer-enemy-hp-text" class="text-[11px] font-tech text-white">110 / 110</span>
+                        <span id="boxer-enemy-name" class="text-xs md:text-sm font-black text-pink-400 truncate">街頭速拳手「VEX」</span>
+                    </div>
+                    <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden border border-slate-700 mb-1">
+                        <div id="boxer-enemy-hp-bar" class="h-full w-full bg-gradient-to-l from-pink-500 to-rose-400 transition-all duration-100 ml-auto"></div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span id="boxer-enemy-stagger-text" class="text-[10px] font-tech text-purple-300">0%</span>
+                        <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+                            <div id="boxer-enemy-stagger-bar" class="h-full w-0 bg-gradient-to-l from-purple-400 to-amber-300 transition-all duration-100 ml-auto"></div>
+                        </div>
+                        <span class="text-[10px] text-purple-300 font-bold whitespace-nowrap">破防暈眩</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 擂台目標簡報列 -->
+            <div class="pt-1.5 border-t border-slate-800/90 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <div id="mission-list-boxing" class="flex flex-wrap items-center gap-x-4 gap-y-1"></div>
+                <div class="font-tech text-amber-300 font-bold">CR <span id="credits-display-boxing">0</span></div>
+            </div>
+        </div>
+
+        <!-- 右側：扇區/段位徽章、聲能升級、模式切換、靜音、大廳與更換照片 -->
+        <div class="flex flex-wrap items-center justify-end gap-1.5 pointer-events-auto">
+            <span id="biome-badge" class="hidden xl:inline-block text-xs px-3 py-1.5 rounded-xl bg-slate-900/85 backdrop-blur-md text-cyan-300 border border-cyan-500/35 font-bold shadow-lg">
+                S-01 霓虹貧民窟
+            </span>
+            <button id="btn-open-upgrade-hud" type="button" class="bg-slate-900/85 hover:bg-slate-800 backdrop-blur-md border border-amber-400/50 rounded-xl px-2.5 py-2 shadow-lg text-xs font-black text-amber-300 cursor-pointer transition">
+                🛠️ 聲能升級
+            </button>
+            <button id="btn-toggle-mode-hud" type="button" class="bg-slate-900/85 hover:bg-slate-800 backdrop-blur-md border border-cyan-500/45 rounded-xl px-2.5 py-2 shadow-lg text-xs font-bold text-cyan-200 cursor-pointer transition">
+                🥊 切換至聲控拳擊
+            </button>
+            <button id="btn-toggle-mute-hud" type="button" class="bg-slate-900/85 hover:bg-slate-800 backdrop-blur-md border border-slate-600/70 rounded-xl px-2.5 py-2 shadow-lg text-xs font-bold text-slate-200 cursor-pointer transition" title="切換音效">
+                🔊
+            </button>
+            <button id="btn-open-menu-hud" type="button" class="bg-slate-900/85 hover:bg-slate-800 backdrop-blur-md border border-slate-600/70 rounded-xl px-2.5 py-2 shadow-lg text-xs font-bold text-slate-200 cursor-pointer transition">
+                🏠 大廳
+            </button>
+            <button id="btn-open-avatar-hud" type="button" class="bg-slate-900/85 hover:bg-slate-800 backdrop-blur-md border border-pink-500/45 rounded-xl px-2.5 py-1.5 shadow-lg flex items-center gap-1.5 cursor-pointer transition group">
+                <img id="hud-avatar-thumb" src="" alt="角色頭像" class="w-6 h-6 rounded-full object-cover border border-cyan-400 bg-slate-800">
+                <span class="text-xs font-bold text-pink-300 group-hover:text-white">照片</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- 遊戲主畫布 -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- 系統訊息提示條（取代原生 alert/confirm） -->
+    <div id="toast-banner" class="hidden fixed top-24 left-1/2 -translate-x-1/2 z-30 bg-slate-900/95 border border-cyan-400/70 text-cyan-100 px-4 py-2.5 rounded-2xl shadow-2xl text-xs md:text-sm font-bold flex items-center gap-3 pointer-events-auto max-w-[92vw]">
+        <span id="toast-message"></span>
+        <button id="toast-confirm-btn" type="button" class="hidden px-3 py-1 rounded-lg bg-pink-600 hover:bg-pink-500 text-white text-xs font-black cursor-pointer">確認進入</button>
+        <button id="toast-cancel-btn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-bold cursor-pointer">取消</button>
+    </div>
+
+    <!-- 左下角：麥克風即時音量 / RMS / 峰值 / POWER 儀表板 -->
+    <div class="fixed bottom-3 left-3 z-10 bg-slate-900/85 backdrop-blur-md border border-purple-500/40 rounded-2xl p-2.5 md:px-3.5 shadow-xl w-64 sm:w-80 pointer-events-auto">
+        <div class="flex justify-between items-center mb-1">
+            <span id="mic-status-badge" class="text-[11px] font-bold flex items-center gap-1.5 text-amber-400">
+                <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                尚未開啟麥克風
+            </span>
+            <span class="text-[11px] font-tech text-cyan-300">
+                VOL <span id="volume-percent">0%</span> / PK <span id="peak-percent" class="text-pink-300">0%</span>
+            </span>
+        </div>
+
+        <!-- 即時聲波三區段進度條（含拳擊蓄力甜區標記） -->
+        <div class="relative w-full h-3.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700 mb-1">
+            <div id="sweetspot-zone" class="hidden absolute top-0 bottom-0 bg-amber-400/25 border-x border-amber-300/70 z-[5]" style="left: 55%; width: 22%;" title="精準蓄力甜區 (Sweet-Spot)"></div>
+            <div id="volume-bar" class="h-full w-0 bg-gradient-to-r from-emerald-400 via-cyan-400 to-pink-500 transition-all duration-75"></div>
+            <div id="walk-marker" class="absolute top-0 bottom-0 w-0.5 bg-emerald-300 z-10" style="left: 14%;" title="輕聲前進 / 刺拳門檻"></div>
+            <div id="jump-marker" class="absolute top-0 bottom-0 w-0.5 bg-cyan-300 shadow-[0_0_6px_#00f3ff] z-10" style="left: 38%;" title="中聲跳躍 / 重直拳門檻"></div>
+            <div id="blast-marker" class="absolute top-0 bottom-0 w-1 bg-pink-500 shadow-[0_0_8px_#ff007f] z-10" style="left: 72%;" title="大喊聲波衝刺 / 聲波昇龍拳門檻"></div>
+        </div>
+
+        <div id="mic-legend-runner" class="flex justify-between text-[9px] text-slate-400 mb-1.5 px-0.5">
+            <span>🤫靜止</span>
+            <span class="text-emerald-300">🗣️前進</span>
+            <span class="text-cyan-300">🎵跳躍</span>
+            <span class="text-pink-400 font-bold">📢聲波衝刺</span>
+        </div>
+
+        <div id="mic-legend-boxing" class="hidden justify-between text-[9px] text-slate-400 mb-1.5 px-0.5">
+            <span>🤫守勢</span>
+            <span class="text-emerald-300">🗣️刺拳</span>
+            <span class="text-cyan-300">🎵重直拳</span>
+            <span class="text-amber-300 font-bold">🎯甜區/📢昇龍</span>
+        </div>
+
+        <!-- 收音靈敏度滑桿 -->
+        <div class="flex items-center gap-2">
+            <label for="sensitivity-slider" class="text-[10px] text-slate-300 whitespace-nowrap">收音門檻:</label>
+            <input type="range" id="sensitivity-slider" min="20" max="80" value="42" class="w-full">
+        </div>
+    </div>
+
+    <!-- 右下角輔助操作提示與鍵盤/觸控備援控制 -->
+    <div id="fallback-hint" class="hidden md:flex fixed bottom-3 right-3 z-10 bg-slate-900/85 backdrop-blur border border-slate-700/80 px-3.5 py-2 rounded-xl text-[11px] text-slate-300 pointer-events-auto shadow-lg flex-col items-end gap-1.5">
+        <div id="hint-text-runner">💡 空白鍵/點擊：前進與跳躍 ｜ Shift/右鍵：聲波衝刺 ｜ B：超載音爆</div>
+        <div id="hint-text-boxing" class="hidden">🥊 音量決定 POWER（黃框為甜區加倍）｜ A/D 閃避、S 格擋、J 刺拳、K 重直拳、L 昇龍拳、ESC 退出</div>
+        <div id="boxing-touch-bar" class="hidden flex items-center gap-1.5 pt-0.5">
+            <button id="btn-touch-dodge-l" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold text-cyan-200 cursor-pointer">◀ 閃避</button>
+            <button id="btn-touch-guard" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-amber-500/50 text-[10px] font-bold text-amber-200 cursor-pointer">🛡️ 格擋</button>
+            <button id="btn-touch-dodge-r" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold text-cyan-200 cursor-pointer">閃避 ▶</button>
+            <button id="btn-touch-jab" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/50 text-[10px] font-bold text-emerald-200 cursor-pointer">👊 刺拳</button>
+            <button id="btn-touch-hook" type="button" class="px-2.5 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 text-[10px] font-bold text-cyan-200 cursor-pointer">💥 重直拳</button>
+            <button id="btn-touch-sonic" type="button" class="px-2.5 py-1 rounded-lg bg-pink-500/25 hover:bg-pink-500/40 border border-pink-400/60 text-[10px] font-bold text-pink-200 cursor-pointer">🌊 昇龍拳</button>
+        </div>
+    </div>
+
+    <!-- 隱藏的檔案上傳 Input -->
+    <input type="file" id="avatar-file-input" accept="image/png, image/jpeg, image/gif, image/webp" class="hidden">
+
+    <!-- 大廳 / 扇區段位選擇、角色照片與麥克風設定遮罩 -->
+    <div id="start-modal" class="absolute inset-0 z-20 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 md:p-4 overflow-y-auto">
+        <div class="bg-slate-900 border border-cyan-500/40 rounded-3xl max-w-4xl w-full p-4 md:p-6 text-center shadow-[0_0_60px_rgba(0,243,255,0.18)] my-auto">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <span class="inline-block px-3 py-0.5 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-[11px] font-bold">
+                    扇區懸賞目標 × 聲能升級 × 段位道館 × 雙重動態光影
+                </span>
+                <div class="flex items-center gap-2 text-xs font-tech">
+                    <span class="px-2.5 py-1 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-300 font-bold">
+                        🪙 聲能幣: <span id="lobby-credits">0</span>
+                    </span>
+                    <span class="px-2.5 py-1 rounded-xl bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 font-bold">
+                        ⭐ 總星數: <span id="lobby-stars">0</span>
+                    </span>
+                    <button id="btn-open-upgrade-lobby" type="button" class="px-3 py-1 rounded-xl btn-gold text-slate-950 font-black cursor-pointer">
+                        🛠️ 聲能升級
+                    </button>
+                </div>
+            </div>
+
+            <h1 class="text-2xl md:text-4xl font-black tracking-tight mb-0.5 neon-text-cyan">
+                聲波衝刺：聲控拳擊賽博版
+            </h1>
+            <p class="text-[11px] text-cyan-200/75 font-tech mb-3.5">SONIC BOXER & JUMPER : GOAL & RANK EDITION</p>
+
+            <!-- 模式選擇器 -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-3 text-left">
+                <button id="btn-select-mode-runner" type="button" class="mode-pill-active p-3 rounded-2xl border border-cyan-400 bg-slate-800/80 cursor-pointer transition flex items-center gap-3">
+                    <span class="text-2xl">⚡</span>
+                    <div>
+                        <div class="text-xs md:text-sm font-black text-white">聲波闖關與扇區懸賞 (Sonic Jumper)</div>
+                        <div class="text-[10px] text-cyan-200/80">突破 4 大賽博扇區、完成每局 3 項懸賞目標、收集共鳴核心並釋放超載音爆</div>
+                    </div>
+                </button>
+                <button id="btn-select-mode-boxing" type="button" class="p-3 rounded-2xl border border-slate-700 bg-slate-800/50 text-slate-300 cursor-pointer transition flex items-center gap-3 hover:border-pink-400/60">
+                    <span class="text-2xl">🥊</span>
+                    <div>
+                        <div class="text-xs md:text-sm font-black text-white">1v1 聲控拳擊與段位道館 (Sonic Boxer)</div>
+                        <div class="text-[10px] text-slate-400">音量決定出拳 POWER、命中蓄力甜區、抓破防暈眩並挑戰 3 階拳擊段位</div>
+                    </div>
+                </button>
+            </div>
+
+            <!-- 扇區關卡選擇（闖關模式） / 段位道館選擇（拳擊模式） -->
+            <div id="selector-runner-stages" class="mb-3 text-left">
+                <div class="text-[11px] font-bold text-cyan-300 mb-1.5 flex items-center justify-between">
+                    <span>🗺️ 選擇賽博扇區（完成扇區與懸賞目標可獲得聲能幣與星數）</span>
+                    <span class="text-[10px] text-slate-400">高扇區共鳴核心與獎勵更高</span>
+                </div>
+                <div id="stage-cards-grid" class="grid grid-cols-2 md:grid-cols-4 gap-2"></div>
+            </div>
+
+            <div id="selector-boxing-rivals" class="hidden mb-3 text-left">
+                <div class="text-[11px] font-bold text-pink-300 mb-1.5 flex items-center justify-between">
+                    <span>🏆 選擇拳擊段位對手（抓準對手重拳破防視窗與音量甜區反擊）</span>
+                    <span class="text-[10px] text-slate-400">擊敗對手晉升段位並解鎖高額聲能幣</span>
+                </div>
+                <div id="rival-cards-grid" class="grid grid-cols-1 md:grid-cols-3 gap-2"></div>
+            </div>
+
+            <!-- 關卡自動進 Boss 戰開關（預設關閉） -->
+            <div class="mb-3 px-3.5 py-2 rounded-2xl bg-slate-800/60 border border-slate-700/80 flex items-center justify-between text-left gap-3">
+                <div>
+                    <div class="text-xs font-bold text-slate-200">🛡️ 關卡自動進 Boss 戰（預設關閉）</div>
+                    <div class="text-[10px] text-slate-400">關閉時專心跑酷與解扇區目標；開啟後每達 600 分會跳出確認提示是否進入對戰</div>
+                </div>
+                <label class="inline-flex items-center cursor-pointer flex-shrink-0">
+                    <input id="auto-boss-toggle" type="checkbox" class="sr-only peer">
+                    <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:bg-pink-600 relative transition">
+                        <div id="auto-boss-dot" class="w-4 h-4 bg-white rounded-full absolute top-1 left-1 transition-transform"></div>
+                    </div>
+                    <span id="auto-boss-label" class="ml-2 text-xs font-bold text-slate-400">關閉</span>
+                </label>
+            </div>
+
+            <!-- 雙欄配置：左側自訂角色照片，右側聲控與戰術指南 -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4 text-left">
+                <div id="avatar-dropzone" class="bg-slate-800/80 rounded-2xl p-3.5 border-2 border-dashed border-cyan-500/40 transition flex flex-col justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="relative flex-shrink-0">
+                            <img id="preview-avatar-img" src="" alt="自訂角色預覽" class="w-16 h-16 rounded-full object-cover border-2 border-cyan-400 shadow-[0_0_15px_rgba(0,243,255,0.4)] bg-slate-900">
+                            <span id="preview-shape-badge" class="absolute -bottom-1 -right-1 text-[9px] px-1.5 py-0.5 rounded bg-slate-950 border border-cyan-400/50 text-cyan-300 font-bold">圓形</span>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <div class="text-xs font-bold text-white mb-0.5">🖼️ 自訂主角照片</div>
+                            <p class="text-[10px] text-slate-400 leading-relaxed mb-2">點擊或拖曳照片（JPG/PNG/GIF/WebP），自動儲存於本機瀏覽器。</p>
+                            <div class="flex flex-wrap gap-1.5">
+                                <button id="btn-upload-photo" type="button" class="px-2.5 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 text-[11px] font-bold text-cyan-200 cursor-pointer">
+                                    📁 上傳照片
+                                </button>
+                                <button id="btn-toggle-shape" type="button" class="px-2 py-1 rounded-lg bg-slate-700/80 hover:bg-slate-700 border border-slate-600 text-[11px] font-bold text-slate-200 cursor-pointer">
+                                    切換形狀
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-2.5 pt-2 border-t border-slate-700/70 flex items-center justify-between gap-2">
+                        <span class="text-[10px] text-slate-300 whitespace-nowrap">角色大小:</span>
+                        <input id="avatar-size-slider" type="range" min="32" max="56" value="44" class="w-28">
+                        <span id="avatar-size-value" class="text-[10px] font-tech text-cyan-300 w-9 text-right">44px</span>
+                    </div>
+
+                    <div class="mt-2 flex items-center justify-between gap-1">
+                        <span class="text-[10px] text-slate-400">預設貼圖:</span>
+                        <div class="flex gap-1">
+                            <button type="button" data-preset="bot" class="preset-btn px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-700 border border-slate-700 text-xs cursor-pointer" title="賽博機器人">🤖</button>
+                            <button type="button" data-preset="shiba" class="preset-btn px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-700 border border-slate-700 text-xs cursor-pointer" title="霓虹柴犬">🐕</button>
+                            <button type="button" data-preset="cat" class="preset-btn px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-700 border border-slate-700 text-xs cursor-pointer" title="電音貓咪">🐱</button>
+                            <button type="button" data-preset="alien" class="preset-btn px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-700 border border-slate-700 text-xs cursor-pointer" title="星際外星人">👽</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-slate-800/70 rounded-2xl p-3.5 border border-slate-700/80 flex flex-col justify-between space-y-1.5">
+                    <div class="text-xs font-bold text-pink-300">🎯 目標與聲控戰術指引</div>
+                    <div class="flex items-start gap-2">
+                        <span class="text-sm">🗺️</span>
+                        <p class="text-[11px] text-slate-300"><strong class="text-cyan-300">扇區懸賞任務</strong>：每局配有 3 項目標，完成可領取額外聲能幣與星數，用於強化聲能升級。</p>
+                    </div>
+                    <div class="flex items-start gap-2">
+                        <span class="text-sm">💎</span>
+                        <p class="text-[11px] text-slate-300"><strong class="text-amber-300">高風險高回報</strong>：跑酷收集共鳴核心加速超載音爆；拳擊抓準黃色「蓄力甜區」與對手破防視窗打出重擊！</p>
+                    </div>
+                    <div class="flex items-start gap-2">
+                        <span class="text-sm">🌓</span>
+                        <p class="text-[11px] text-slate-300"><strong class="text-purple-300">雙重動態光影</strong>：角色同時具備隨高度縮放的接地陰影與平行光投影影子。</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-2.5 justify-center">
+                <button id="start-btn" type="button" class="btn-neon px-7 py-3 rounded-2xl text-base font-black text-slate-950 tracking-wide cursor-pointer">
+                    🎙️ 開啟麥克風並開始挑戰
+                </button>
+                <button id="demo-start-btn" type="button" class="px-5 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-slate-200 cursor-pointer transition">
+                    🎮 免麥克風測試 / 鍵盤遊玩
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 聲能升級面板 (Cyber Upgrade Modal) -->
+    <div id="upgrade-modal" class="hidden absolute inset-0 z-30 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 md:p-4 overflow-y-auto">
+        <div class="bg-slate-900 border border-amber-400/50 rounded-3xl max-w-2xl w-full p-5 md:p-6 shadow-[0_0_50px_rgba(245,158,11,0.2)] my-auto">
+            <div class="flex items-center justify-between mb-4 pb-2.5 border-b border-slate-800">
+                <div>
+                    <h2 class="text-xl md:text-2xl font-black text-amber-300">🛠️ 聲能核心升級中心</h2>
+                    <p class="text-xs text-slate-400">花費聲能幣強化闖關共鳴、拳擊力量、格擋護盾與連擊續航</p>
+                </div>
+                <div class="text-right">
+                    <div class="text-[10px] text-amber-300 font-bold">可用聲能幣</div>
+                    <div id="upgrade-credits-display" class="text-xl font-black font-tech text-amber-300">0 CR</div>
+                </div>
+            </div>
+
+            <div id="upgrade-cards-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5"></div>
+
+            <div class="flex justify-end gap-2.5">
+                <button id="btn-close-upgrade" type="button" class="btn-neon px-6 py-2.5 rounded-2xl text-sm font-black text-slate-950 cursor-pointer">
+                    完成並返回
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 回合 / 扇區結算畫面 (Goal & Stage Summary Modal) -->
+    <div id="game-over-modal" class="hidden absolute inset-0 z-20 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 md:p-4 overflow-y-auto">
+        <div class="bg-slate-900 border border-pink-500/45 rounded-3xl max-w-lg w-full p-5 md:p-7 text-center shadow-[0_0_55px_rgba(255,0,127,0.22)] my-auto">
+            <div id="summary-badge" class="inline-block text-xs font-tech px-3 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 font-bold mb-1.5">扇區結算</div>
+            <h2 id="game-over-title" class="text-2xl md:text-3xl font-black mb-1 neon-text-pink">扇區挑戰結束</h2>
+            <p id="game-over-subtitle" class="text-xs text-slate-300 mb-4">檢視本局懸賞目標完成度與聲能幣獎勵</p>
+
+            <div id="summary-stats-grid" class="grid grid-cols-3 gap-2.5 bg-slate-800/80 rounded-2xl p-3.5 mb-4 border border-slate-700/80">
+                <div>
+                    <div class="text-[10px] text-slate-400 mb-0.5" id="stat-1-label">本局得分</div>
+                    <div id="final-score" class="text-xl font-black font-tech text-cyan-300">0</div>
+                </div>
+                <div>
+                    <div class="text-[10px] text-slate-400 mb-0.5" id="stat-2-label">獲得聲能幣</div>
+                    <div id="earned-credits-summary" class="text-xl font-black font-tech text-amber-300">+0</div>
+                </div>
+                <div>
+                    <div class="text-[10px] text-slate-400 mb-0.5" id="stat-3-label">獲得星數</div>
+                    <div id="earned-stars-summary" class="text-xl font-black font-tech text-pink-300">⭐ 0</div>
+                </div>
+            </div>
+
+            <!-- 懸賞目標結算清單 -->
+            <div class="bg-slate-800/55 border border-slate-700/80 rounded-2xl p-3 mb-5 text-left">
+                <div class="text-xs font-black text-amber-300 mb-2">🎯 懸賞目標達成清單</div>
+                <ul id="summary-missions-list" class="space-y-1.5 text-xs"></ul>
+            </div>
+
+            <div class="flex flex-wrap gap-2 justify-center">
+                <button id="restart-btn" type="button" class="btn-pink px-5 py-2.5 rounded-2xl text-sm font-black text-white cursor-pointer">
+                    🔄 再次挑戰
+                </button>
+                <button id="next-goal-btn" type="button" class="btn-neon px-5 py-2.5 rounded-2xl text-sm font-black text-slate-950 cursor-pointer">
+                    ⏭️ 前往下一扇區
+                </button>
+                <button id="summary-upgrade-btn" type="button" class="btn-gold px-4 py-2.5 rounded-2xl text-sm font-black text-slate-950 cursor-pointer">
+                    🛠️ 聲能升級
+                </button>
+                <button id="summary-lobby-btn" type="button" class="px-4 py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-slate-200 cursor-pointer">
+                    🏠 回大廳
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * 《聲波衝刺：聲控拳擊賽博版 (Sonic Boxer & Jumper)》
+ * 整合扇區懸賞目標、聲能升級、拳擊段位道館、蓄力甜區與破防視窗、
+ * 雙重動態光影（接地陰影 + 平行光投影）、Web Audio 音效合成、
+ * 麥克風聲控引擎、自訂角色照片系統與防卡死模式切換。
+ */
+
+// ==========================================
+// 1. 扇區、拳擊段位與聲能升級常數設定
+// ==========================================
+const STAGES = [
+    {
+        id: 0,
+        code: 'S-01',
+        name: '霓虹貧民窟',
+        targetScore: 450,
+        baseCredits: 35,
+        skyTop: '#060812',
+        skyBottom: '#131b3a',
+        gridColor: 'rgba(0, 243, 255, 0.22)',
+        accent: '#00f3ff',
+        speedMult: 1.0
+    },
+    {
+        id: 1,
+        code: 'S-02',
+        name: '電磁高架橋',
+        targetScore: 950,
+        baseCredits: 65,
+        skyTop: '#090718',
+        skyBottom: '#241242',
+        gridColor: 'rgba(255, 0, 127, 0.24)',
+        accent: '#ff007f',
+        speedMult: 1.16
+    },
+    {
+        id: 2,
+        code: 'S-03',
+        name: '核心資料塔',
+        targetScore: 1650,
+        baseCredits: 105,
+        skyTop: '#051118',
+        skyBottom: '#0c2d3d',
+        gridColor: 'rgba(52, 211, 153, 0.24)',
+        accent: '#34d399',
+        speedMult: 1.32
+    },
+    {
+        id: 3,
+        code: 'S-04',
+        name: '霸王競技場',
+        targetScore: 2600,
+        baseCredits: 160,
+        skyTop: '#14060c',
+        skyBottom: '#3b0d1e',
+        gridColor: 'rgba(251, 191, 36, 0.26)',
+        accent: '#fbbf24',
+        speedMult: 1.48
+    }
+];
+
+const BOXING_RIVALS = [
+    {
+        id: 0,
+        rank: '段位 I · 街頭新手',
+        name: '街頭速拳手「VEX」',
+        maxHp: 110,
+        staggerMax: 100,
+        dmgScale: 0.85,
+        attackInterval: 2.35,
+        rewardCredits: 55,
+        themeColor: '#38bdf8',
+        weaknessHint: 'VEX 擺出前搖時出重拳（K / 中高聲）最易破防！'
+    },
+    {
+        id: 1,
+        rank: '段位 II · 音浪拳手',
+        name: '震盪重砲手「KRAKEN」',
+        maxHp: 165,
+        staggerMax: 125,
+        dmgScale: 1.1,
+        attackInterval: 1.95,
+        rewardCredits: 95,
+        themeColor: '#f472b6',
+        weaknessHint: '抓準 55%～77% 蓄力甜區可造成爆擊，格擋反震可累積暈眩！'
+    },
+    {
+        id: 2,
+        rank: '段位 III · 賽博冠軍',
+        name: '超頻霸主「AEGIS-9」',
+        maxHp: 230,
+        staggerMax: 150,
+        dmgScale: 1.35,
+        attackInterval: 1.65,
+        rewardCredits: 150,
+        themeColor: '#fbbf24',
+        weaknessHint: 'AEGIS-9 攻勢猛烈，破防暈眩後用大喊 / L 鍵施放聲波昇龍拳收割！'
+    }
+];
+
+const UPGRADE_DEFS = [
+    {
+        key: 'resonance',
+        icon: '⚡',
+        name: '聲波共鳴增幅',
+        desc: '提升跑酷聲波衝刺能量回復速度與拳擊超載充能效率。',
+        baseCost: 40,
+        stepCost: 35,
+        maxLv: 5,
+        effectLabel: (lv) => `+${lv * 18}% 充能效率`
+    },
+    {
+        key: 'power',
+        icon: '🥊',
+        name: '音浪拳擊倍率',
+        desc: '提高拳擊出拳 POWER 傷害與破防暈眩累積量。',
+        baseCost: 45,
+        stepCost: 40,
+        maxLv: 5,
+        effectLabel: (lv) => `+${lv * 15}% 拳擊威力`
+    },
+    {
+        key: 'guard',
+        icon: '🛡️',
+        name: '賽博護盾與格擋',
+        desc: '起跑附帶初始能量護盾，且拳擊格擋減傷與反震更強。',
+        baseCost: 40,
+        stepCost: 35,
+        maxLv: 5,
+        effectLabel: (lv) => `減傷 +${Math.min(75, 45 + lv * 6)}% / 護盾 Lv.${lv}`
+    },
+    {
+        key: 'combo',
+        icon: '🔥',
+        name: '連擊與懸賞加成',
+        desc: '延長連擊維持時間，並增加每局結算額外聲能幣。',
+        baseCost: 50,
+        stepCost: 45,
+        maxLv: 5,
+        effectLabel: (lv) => `+${lv * 12}% 結算聲能幣`
+    }
+];
+
+// ==========================================
+// 2. 持久化進度與預設貼圖產生器
+// ==========================================
+function createPresetSvgDataUrl(type) {
+    const configs = {
+        bot: { bg1: '#0f172a', bg2: '#0284c7', stroke: '#38bdf8', eye: '#00f3ff', label: 'BOT' },
+        shiba: { bg1: '#2e1065', bg2: '#c026d3', stroke: '#f472b6', eye: '#fef08a', label: 'SHIBA' },
+        cat: { bg1: '#1e1b4b', bg2: '#7c3aed', stroke: '#a78bfa', eye: '#67e8f9', label: 'CAT' },
+        alien: { bg1: '#052e16', bg2: '#059669', stroke: '#34d399', eye: '#fde047', label: 'UFO' }
+    };
+    const c = configs[type] || configs.bot;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160">
+        <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c.bg1}"/><stop offset="100%" stop-color="${c.bg2}"/></linearGradient></defs>
+        <rect width="160" height="160" rx="28" fill="url(#g)"/>
+        <circle cx="80" cy="82" r="46" fill="#090d16" stroke="${c.stroke}" stroke-width="5"/>
+        <circle cx="63" cy="76" r="8" fill="${c.eye}"/>
+        <circle cx="97" cy="76" r="8" fill="${c.eye}"/>
+        <path d="M58 98 Q80 112 102 98" fill="none" stroke="${c.stroke}" stroke-width="4" stroke-linecap="round"/>
+        <text x="80" y="34" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="16" font-weight="bold">${c.label}</text>
+    </svg>`;
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+const STORAGE_KEYS = {
+    highScore: 'sonic_jumper_highscore_v2',
+    credits: 'sonic_jumper_credits_v2',
+    stars: 'sonic_jumper_stars_v2',
+    upgrades: 'sonic_jumper_upgrades_v2',
+    clearedStages: 'sonic_jumper_cleared_stages_v2',
+    defeatedRivals: 'sonic_jumper_defeated_rivals_v2',
+    avatarImg: 'sonic_jumper_avatar_img_v1',
+    avatarShape: 'sonic_jumper_avatar_shape_v1',
+    avatarSize: 'sonic_jumper_avatar_size_v1',
+    autoBoss: 'sonic_jumper_auto_boss_v1',
+    muted: 'sonic_jumper_muted_v1'
+};
+
+function safeGetStorage(key, fallback = '') {
+    try {
+        const v = localStorage.getItem(key);
+        return v !== null ? v : fallback;
+    } catch (_) {
+        return fallback;
+    }
+}
+
+function safeSetStorage(key, value) {
+    try {
+        localStorage.setItem(key, value);
+    } catch (_) {
+        // 忽略無痕或儲存空間受限錯誤
+    }
+}
+
+// ==========================================
+// 3. Web Audio 音效合成器（免外部音檔、支援靜音）
+// ==========================================
+const SoundFX = {
+    ctx: null,
+    muted: safeGetStorage(STORAGE_KEYS.muted, '0') === '1',
+    ensure() {
+        if (this.muted) return null;
+        if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+        }
+        return this.ctx;
+    },
+    tone(freq, endFreq, duration, type = 'sine', gainPeak = 0.08) {
+        const ctx = this.ensure();
+        if (!ctx) return;
+        try {
+            const now = ctx.currentTime;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            if (endFreq) osc.frequency.exponentialRampToValueAtTime(Math.max(30, endFreq), now + duration);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(gainPeak, now + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + duration + 0.02);
+        } catch (_) {}
+    },
+    jump() { this.tone(240, 560, 0.16, 'triangle', 0.09); },
+    core() { this.tone(660, 1040, 0.12, 'sine', 0.08); },
+    blast() { this.tone(150, 55, 0.35, 'sawtooth', 0.13); },
+    punch(power) {
+        const base = 140 + power * 1.4;
+        this.tone(base, 52, 0.14 + power * 0.001, 'square', 0.09 + power * 0.0005);
+    },
+    stagger() { this.tone(520, 880, 0.25, 'sawtooth', 0.11); },
+    mission() {
+        this.tone(587, 880, 0.14, 'triangle', 0.09);
+        setTimeout(() => this.tone(880, 1174, 0.18, 'triangle', 0.09), 90);
+    },
+    hit() { this.tone(130, 45, 0.2, 'sawtooth', 0.11); }
+};
+
+// ==========================================
+// 4. 全域遊戲狀態與DOM參考
+// ==========================================
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+const state = {
+    phase: 'MENU', // 'MENU' | 'PLAYING' | 'GAMEOVER'
+    mode: 'RUNNER', // 'RUNNER' | 'BOXING'
+    selectedStageId: 0,
+    selectedRivalId: 0,
+    autoBossEnabled: safeGetStorage(STORAGE_KEYS.autoBoss, '0') === '1',
+    lastBossPromptScore: 0,
+    bossPromptOpen: false,
+
+    // 玩家經濟與永久升級
+    highScore: parseInt(safeGetStorage(STORAGE_KEYS.highScore, '0'), 10) || 0,
+    credits: parseInt(safeGetStorage(STORAGE_KEYS.credits, '60'), 10) || 60,
+    stars: parseInt(safeGetStorage(STORAGE_KEYS.stars, '0'), 10) || 0,
+    clearedStages: (() => {
+        try { return JSON.parse(safeGetStorage(STORAGE_KEYS.clearedStages, '[]')) || []; }
+        catch (_) { return []; }
+    })(),
+    defeatedRivals: (() => {
+        try { return JSON.parse(safeGetStorage(STORAGE_KEYS.defeatedRivals, '[]')) || []; }
+        catch (_) { return []; }
+    })(),
+    upgrades: (() => {
+        const def = { resonance: 0, power: 0, guard: 0, combo: 0 };
+        try {
+            const parsed = JSON.parse(safeGetStorage(STORAGE_KEYS.upgrades, '{}'));
+            return { ...def, ...(parsed || {}) };
+        } catch (_) {
+            return def;
+        }
+    })(),
+
+    // 自訂角色外觀
+    avatarSrc: safeGetStorage(STORAGE_KEYS.avatarImg, createPresetSvgDataUrl('bot')),
+    avatarShape: safeGetStorage(STORAGE_KEYS.avatarShape, 'circle') === 'square' ? 'square' : 'circle',
+    avatarSize: Math.min(56, Math.max(32, parseInt(safeGetStorage(STORAGE_KEYS.avatarSize, '44'), 10) || 44)),
+    avatarImageObj: new Image(),
+    avatarReady: false,
+
+    // 麥克風與音量狀態
+    micActive: false,
+    audioContext: null,
+    analyser: null,
+    timeDomainData: null,
+    micStream: null,
+    rawVolume: 0,
+    smoothVolume: 0,
+    peakVolume: 0,
+    manualBoostVolume: 0,
+    sensitivityThreshold: 42,
+
+    // 跑酷模式狀態
+    score: 0,
+    distanceMeters: 0,
+    combo: 1,
+    comboTimer: 0,
+    energy: 100,
+    overdriveCharge: 0, // 0..100，滿 100 可發動超載音爆清場
+    baseSpeed: 330,
+    currentSpeed: 0,
+    bgScroll: 0,
+    shakeTime: 0,
+    shakeIntensity: 0,
+    flashAlpha: 0,
+    flashColor: '#00f3ff',
+    spawnTimer: 0,
+    coreSpawnTimer: 0,
+    powerupSpawnTimer: 0,
+    nextCrystalIsSpecial: false,
+
+    // 跑酷本局統計（用於懸賞任務判定）
+    runStats: {
+        coresCollected: 0,
+        crystalsBroken: 0,
+        crystalsBrokenClean: 0,
+        maxCombo: 1,
+        damageTaken: 0,
+        overdriveUsed: 0
+    },
+
+    // 跑酷主角
+    player: {
+        x: 130,
+        y: 0,
+        vy: 0,
+        width: 44,
+        height: 44,
+        grounded: true,
+        groundY: 0,
+        isSonicBlast: false,
+        blastTimer: 0,
+        invincibleTimer: 0,
+        shieldCharges: 0,
+        magnetTimer: 0,
+        slowmoTimer: 0,
+        trail: []
+    },
+
+    platforms: [],
+    obstacles: [],
+    cores: [],
+    powerups: [],
+    particles: [],
+    shockwaves: [],
+    floatingTexts: [],
+
+    // 1v1 聲控拳擊模式狀態
+    boxing: {
+        round: 1,
+        playerHp: 100,
+        playerMaxHp: 100,
+        playerX: 0,
+        playerBaseX: 0,
+        playerPunchAnim: 0,
+        playerPunchType: 'NONE', // 'NONE' | 'JAB' | 'HOOK' | 'SONIC'
+        playerPunchPower: 0,
+        playerSweetSpotHit: false,
+        playerGuard: false,
+        playerDodgeTimer: 0,
+        playerDodgeDir: 0,
+        playerHitFlash: 0,
+        resonanceCharge: 0,
+        comboHits: 0,
+        maxComboHits: 0,
+        highPowerHits: 0,
+        sweetSpotHits: 0,
+        parryCount: 0,
+        sonicFinisherHits: 0,
+
+        enemyName: '街頭速拳手「VEX」',
+        enemyHp: 110,
+        enemyMaxHp: 110,
+        enemyStagger: 0,
+        enemyStaggerMax: 100,
+        enemyStunnedTimer: 0,
+        enemyX: 0,
+        enemyBaseX: 0,
+        enemyState: 'IDLE', // 'IDLE' | 'TELEGRAPH' | 'STRIKE' | 'STUNNED'
+        enemyStateTimer: 0,
+        enemyTelegraphDuration: 0.78,
+        enemyPunchAnim: 0,
+        enemyHitFlash: 0,
+        enemyNextHeavy: false,
+
+        matchResult: null, // null | 'WIN' | 'LOSE'
+        lastDeltaCredits: 0,
+        lastDeltaStars: 0
+    },
+
+    // 每局 3 項懸賞任務
+    missions: [],
+    lastEarnedCredits: 0,
+    lastEarnedStars: 0,
+
+    lastFrameTime: performance.now()
+};
+
+// 載入角色照片
+function applyAvatarSource(src) {
+    state.avatarSrc = src;
+    safeSetStorage(STORAGE_KEYS.avatarImg, src);
+    const img = new Image();
+    img.onload = () => {
+        state.avatarImageObj = img;
+        state.avatarReady = true;
+    };
+    img.onerror = () => {
+        const fallback = createPresetSvgDataUrl('bot');
+        state.avatarSrc = fallback;
+        state.avatarImageObj.src = fallback;
+        state.avatarReady = true;
+    };
+    img.src = src;
+
+    document.getElementById('hud-avatar-thumb').src = src;
+    document.getElementById('preview-avatar-img').src = src;
+}
+applyAvatarSource(state.avatarSrc);
+
+// ==========================================
+// 5. 懸賞任務產生器與進度追蹤
+// ==========================================
+function generateRoundMissions(mode) {
+    if (mode === 'RUNNER') {
+        const stage = STAGES[state.selectedStageId] || STAGES[0];
+        const pool = [
+            {
+                id: 'reach_stage',
+                text: `推進至扇區終點（${stage.targetScore} 分）`,
+                current: 0,
+                target: stage.targetScore,
+                rewardCr: 25,
+                rewardStar: 1,
+                done: false
+            },
+            {
+                id: 'collect_cores',
+                text: '收集 6 顆共鳴核心',
+                current: 0,
+                target: 6,
+                rewardCr: 20,
+                rewardStar: 1,
+                done: false
+            },
+            {
+                id: 'break_crystals',
+                text: '用聲波衝刺震碎 3 座水晶牆',
+                current: 0,
+                target: 3,
+                rewardCr: 25,
+                rewardStar: 1,
+                done: false
+            },
+            {
+                id: 'combo_goal',
+                text: '達成 x5 連擊倍率',
+                current: 1,
+                target: 5,
+                rewardCr: 20,
+                rewardStar: 1,
+                done: false
+            },
+            {
+                id: 'use_overdrive',
+                text: '釋放 1 次「超載音爆」清場',
+                current: 0,
+                target: 1,
+                rewardCr: 25,
+                rewardStar: 1,
+                done: false
+            }
+        ];
+        // 隨機挑出 3 項不同目標，並確保包含扇區目標
+        const others = pool.slice(1).sort(() => Math.random() - 0.5).slice(0, 2);
+        state.missions = [pool[0], ...others].map(m => ({ ...m, done: false }));
+    } else {
+        state.missions = [
+            {
+                id: 'heavy_punches',
+                text: '打出 4 次 POWER ≥ 65 的高威力拳擊',
+                current: 0,
+                target: 4,
+                rewardCr: 25,
+                rewardStar: 1,
+                done: false
+            },
+            {
+                id: 'sweet_or_parry',
+                text: '命中 2 次「蓄力甜區」或成功格擋反震',
+                current: 0,
+                target: 2,
+                rewardCr: 25,
+                rewardStar: 1,
+                done: false
+            },
+            {
+                id: 'combo_hits',
+                text: '累積 6 連擊 (6 HIT)',
+                current: 0,
+                target: 6,
+                rewardCr: 20,
+                rewardStar: 1,
+                done: false
+            }
+        ];
+    }
+    renderMissionUI();
+}
+
+function updateMissionProgress(id, value, mode = 'SET') {
+    let newlyCompleted = false;
+    for (const m of state.missions) {
+        if (m.id !== id) continue;
+        if (mode === 'ADD') m.current += value;
+        else if (mode === 'MAX') m.current = Math.max(m.current, value);
+        else m.current = value;
+
+        if (!m.done && m.current >= m.target) {
+            m.done = true;
+            m.current = m.target;
+            newlyCompleted = true;
+            spawnFloatingText(
+                canvas.width * 0.5,
+                canvas.height * 0.28,
+                `🎯 任務達成：${m.text} (+${m.rewardCr} CR)`,
+                '#fbbf24'
+            );
+        }
+    }
+    if (newlyCompleted) {
+        SoundFX.mission();
+    }
+    renderMissionUI();
+}
+
+function renderMissionUI() {
+    const runnerList = document.getElementById('mission-list-runner');
+    const boxingList = document.getElementById('mission-list-boxing');
+
+    if (runnerList) {
+        runnerList.innerHTML = state.missions.map(m => {
+            const cur = Math.min(m.target, Math.floor(m.current));
+            const cls = m.done ? 'text-emerald-300 line-through opacity-85' : 'text-slate-200';
+            const icon = m.done ? '✅' : '▫️';
+            return `<li class="flex items-center justify-between gap-2 ${cls}">
+                <span class="truncate">${icon} ${m.text}</span>
+                <span class="font-tech text-[10px] ${m.done ? 'text-emerald-300' : 'text-amber-300'} flex-shrink-0">${cur}/${m.target}</span>
+            </li>`;
+        }).join('');
+    }
+
+    if (boxingList) {
+        boxingList.innerHTML = state.missions.map(m => {
+            const cur = Math.min(m.target, Math.floor(m.current));
+            const cls = m.done ? 'text-emerald-300 font-bold' : 'text-slate-300';
+            const icon = m.done ? '✅' : '🎯';
+            return `<span class="${cls}">${icon} ${m.text} <strong class="font-tech text-amber-300">[${cur}/${m.target}]</strong></span>`;
+        }).join('');
+    }
+}
+
+// ==========================================
+// 6. 提示橫幅 (Toast) 與安全模式切換
+// ==========================================
+let toastTimer = null;
+let pendingToastConfirm = null;
+
+function showToast(msg, options = {}) {
+    const banner = document.getElementById('toast-banner');
+    const textEl = document.getElementById('toast-message');
+    const confirmBtn = document.getElementById('toast-confirm-btn');
+    const cancelBtn = document.getElementById('toast-cancel-btn');
+
+    clearTimeout(toastTimer);
+    textEl.textContent = msg;
+    pendingToastConfirm = typeof options.onConfirm === 'function' ? options.onConfirm : null;
+
+    if (pendingToastConfirm) {
+        confirmBtn.textContent = options.confirmText || '確認進入';
+        confirmBtn.classList.remove('hidden');
+        cancelBtn.classList.remove('hidden');
+    } else {
+        confirmBtn.classList.add('hidden');
+        cancelBtn.classList.add('hidden');
+    }
+
+    banner.classList.remove('hidden');
+    const duration = options.duration || (pendingToastConfirm ? 8000 : 2800);
+    toastTimer = setTimeout(() => {
+        hideToast();
+    }, duration);
+}
+
+function hideToast() {
+    clearTimeout(toastTimer);
+    pendingToastConfirm = null;
+    document.getElementById('toast-banner').classList.add('hidden');
+}
+
+document.getElementById('toast-confirm-btn').addEventListener('click', () => {
+    const fn = pendingToastConfirm;
+    hideToast();
+    if (fn) fn();
+});
+
+document.getElementById('toast-cancel-btn').addEventListener('click', () => {
+    hideToast();
+});
+
+// 完整重置所有戰局狀態，避免殘留卡死
+function resetAllCombatAndRunState() {
+    state.bossPromptOpen = false;
+    hideToast();
+
+    state.score = 0;
+    state.distanceMeters = 0;
+    state.combo = 1;
+    state.comboTimer = 0;
+    state.energy = 100;
+    state.overdriveCharge = 0;
+    state.lastBossPromptScore = 0;
+    state.shakeTime = 0;
+    state.flashAlpha = 0;
+    state.spawnTimer = 0.8;
+    state.coreSpawnTimer = 0.6;
+    state.powerupSpawnTimer = 5.5;
+    state.nextCrystalIsSpecial = false;
+
+    state.runStats = {
+        coresCollected: 0,
+        crystalsBroken: 0,
+        crystalsBrokenClean: 0,
+        maxCombo: 1,
+        damageTaken: 0,
+        overdriveUsed: 0
+    };
+
+    const guardLv = state.upgrades.guard || 0;
+    const groundY = getGroundY();
+    state.player.x = Math.max(95, Math.min(180, canvas.width * 0.16));
+    state.player.groundY = groundY;
+    state.player.y = groundY;
+    state.player.vy = 0;
+    state.player.grounded = true;
+    state.player.width = state.avatarSize;
+    state.player.height = state.avatarSize;
+    state.player.isSonicBlast = false;
+    state.player.blastTimer = 0;
+    state.player.invincibleTimer = 0.6;
+    state.player.shieldCharges = guardLv >= 1 ? (guardLv >= 4 ? 2 : 1) : 0;
+    state.player.magnetTimer = 0;
+    state.player.slowmoTimer = 0;
+    state.player.trail = [];
+
+    state.platforms = [];
+    state.obstacles = [];
+    state.cores = [];
+    state.powerups = [];
+    state.particles = [];
+    state.shockwaves = [];
+    state.floatingTexts = [];
+
+    const rival = BOXING_RIVALS[state.selectedRivalId] || BOXING_RIVALS[0];
+    const centerX = canvas.width * 0.5;
+    const pBaseX = Math.max(120, centerX - Math.min(190, canvas.width * 0.22));
+    const eBaseX = Math.min(canvas.width - 120, centerX + Math.min(190, canvas.width * 0.22));
+
+    state.boxing = {
+        round: 1,
+        playerHp: 100,
+        playerMaxHp: 100,
+        playerX: pBaseX,
+        playerBaseX: pBaseX,
+        playerPunchAnim: 0,
+        playerPunchType: 'NONE',
+        playerPunchPower: 0,
+        playerSweetSpotHit: false,
+        playerGuard: false,
+        playerDodgeTimer: 0,
+        playerDodgeDir: 0,
+        playerHitFlash: 0,
+        resonanceCharge: 0,
+        comboHits: 0,
+        maxComboHits: 0,
+        highPowerHits: 0,
+        sweetSpotHits: 0,
+        parryCount: 0,
+        sonicFinisherHits: 0,
+
+        enemyName: rival.name,
+        enemyHp: rival.maxHp,
+        enemyMaxHp: rival.maxHp,
+        enemyStagger: 0,
+        enemyStaggerMax: rival.staggerMax,
+        enemyStunnedTimer: 0,
+        enemyX: eBaseX,
+        enemyBaseX: eBaseX,
+        enemyState: 'IDLE',
+        enemyStateTimer: 0.9,
+        enemyTelegraphDuration: rival.attackInterval * 0.42,
+        enemyPunchAnim: 0,
+        enemyHitFlash: 0,
+        enemyNextHeavy: false,
+
+        matchResult: null,
+        lastDeltaCredits: 0,
+        lastDeltaStars: 0
+    };
+}
+
+function syncModeHUDVisibility() {
+    const isBoxing = state.mode === 'BOXING';
+    const isPlaying = state.phase === 'PLAYING';
+
+    document.getElementById('runner-hud-left').classList.toggle('hidden', isBoxing);
+    document.getElementById('boxing-hud-top').classList.toggle('hidden', !isBoxing || !isPlaying);
+
+    document.getElementById('sweetspot-zone').classList.toggle('hidden', !isBoxing);
+    document.getElementById('mic-legend-runner').classList.toggle('hidden', isBoxing);
+    document.getElementById('mic-legend-runner').classList.toggle('flex', !isBoxing);
+    document.getElementById('mic-legend-boxing').classList.toggle('hidden', !isBoxing);
+    document.getElementById('mic-legend-boxing').classList.toggle('flex', isBoxing);
+
+    document.getElementById('hint-text-runner').classList.toggle('hidden', isBoxing);
+    document.getElementById('hint-text-boxing').classList.toggle('hidden', !isBoxing);
+    document.getElementById('boxing-touch-bar').classList.toggle('hidden', !isBoxing);
+
+    const toggleHudBtn = document.getElementById('btn-toggle-mode-hud');
+    toggleHudBtn.textContent = isBoxing ? '⚡ 切換至聲波闖關' : '🥊 切換至聲控拳擊';
+
+    const stage = STAGES[state.selectedStageId] || STAGES[0];
+    const rival = BOXING_RIVALS[state.selectedRivalId] || BOXING_RIVALS[0];
+    document.getElementById('biome-badge').textContent = isBoxing ? `🥊 ${rival.rank}` : `${stage.code} ${stage.name}`;
+
+    updateLobbyModeCards();
+    updateEconomyUI();
+}
+
+function switchGameMode(targetMode, options = {}) {
+    const { autoStart = false, keepPhase = false } = options;
+    state.mode = targetMode;
+    resetAllCombatAndRunState();
+    generateRoundMissions(targetMode);
+
+    if (autoStart || keepPhase) {
+        state.phase = 'PLAYING';
+        document.getElementById('start-modal').classList.add('hidden');
+        document.getElementById('game-over-modal').classList.add('hidden');
+    } else if (state.phase === 'PLAYING') {
+        document.getElementById('game-over-modal').classList.add('hidden');
+    }
+
+    syncModeHUDVisibility();
+    updateHUD();
+}
+
+function exitBoxingToRunner() {
+    switchGameMode('RUNNER', { autoStart: true });
+    showToast('已安全退出拳擊對戰並返回聲波闖關！');
+}
+
+function returnToLobby() {
+    state.phase = 'MENU';
+    resetAllCombatAndRunState();
+    document.getElementById('game-over-modal').classList.add('hidden');
+    document.getElementById('start-modal').classList.remove('hidden');
+    syncModeHUDVisibility();
+    updateHUD();
+}
+
+// ==========================================
+// 7. 聲能升級與大廳/結算畫面渲染
+// ==========================================
+function getUpgradeCost(def, lv) {
+    return def.baseCost + lv * def.stepCost;
+}
+
+function renderUpgradeModal() {
+    document.getElementById('upgrade-credits-display').textContent = `${state.credits} CR`;
+    const list = document.getElementById('upgrade-cards-list');
+    list.innerHTML = UPGRADE_DEFS.map(def => {
+        const lv = state.upgrades[def.key] || 0;
+        const isMax = lv >= def.maxLv;
+        const cost = getUpgradeCost(def, lv);
+        const canAfford = !isMax && state.credits >= cost;
+        return `
+            <div class="bg-slate-800/85 border border-slate-700/90 rounded-2xl p-3.5 flex flex-col justify-between gap-2.5">
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-sm font-black text-white">${def.icon} ${def.name}</span>
+                        <span class="text-[11px] font-tech px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 font-bold">Lv.${lv}/${def.maxLv}</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 leading-relaxed mb-1.5">${def.desc}</p>
+                    <div class="text-[11px] font-bold text-amber-300">目前效果：${def.effectLabel(lv)}</div>
+                </div>
+                <button type="button" data-upgrade-key="${def.key}" ${canAfford ? '' : 'disabled'}
+                    class="upgrade-buy-btn w-full py-2 rounded-xl text-xs font-black transition ${
+                        isMax
+                            ? 'bg-slate-700 text-slate-400 cursor-not-allowed'
+                            : canAfford
+                                ? 'btn-gold text-slate-950 cursor-pointer'
+                                : 'bg-slate-800 border border-slate-600 text-slate-500 cursor-not-allowed'
+                    }">
+                    ${isMax ? '✨ 已達最高等級' : `升級花費 ${cost} CR`}
+                </button>
+            </div>
+        `;
+    }).join('');
+
+    list.querySelectorAll('.upgrade-buy-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const key = btn.getAttribute('data-upgrade-key');
+            const def = UPGRADE_DEFS.find(u => u.key === key);
+            if (!def) return;
+            const lv = state.upgrades[key] || 0;
+            const cost = getUpgradeCost(def, lv);
+            if (lv < def.maxLv && state.credits >= cost) {
+                state.credits -= cost;
+                state.upgrades[key] = lv + 1;
+                safeSetStorage(STORAGE_KEYS.credits, String(state.credits));
+                safeSetStorage(STORAGE_KEYS.upgrades, JSON.stringify(state.upgrades));
+                SoundFX.mission();
+                updateEconomyUI();
+                renderUpgradeModal();
+            }
+        });
+    });
+}
+
+function openUpgradeModal() {
+    renderUpgradeModal();
+    document.getElementById('upgrade-modal').classList.remove('hidden');
+}
+
+function closeUpgradeModal() {
+    document.getElementById('upgrade-modal').classList.add('hidden');
+    updateEconomyUI();
+}
+
+function updateEconomyUI() {
+    document.getElementById('credits-display-runner').textContent = String(state.credits);
+    document.getElementById('credits-display-boxing').textContent = String(state.credits);
+    document.getElementById('lobby-credits').textContent = String(state.credits);
+    document.getElementById('lobby-stars').textContent = String(state.stars);
+}
+
+function updateLobbyModeCards() {
+    const isRunner = state.mode === 'RUNNER';
+    const btnRunner = document.getElementById('btn-select-mode-runner');
+    const btnBoxing = document.getElementById('btn-select-mode-boxing');
+
+    btnRunner.className = isRunner
+        ? 'mode-pill-active p-3 rounded-2xl border border-cyan-400 bg-slate-800/80 cursor-pointer transition flex items-center gap-3'
+        : 'p-3 rounded-2xl border border-slate-700 bg-slate-800/50 text-slate-300 cursor-pointer transition flex items-center gap-3 hover:border-cyan-400/50';
+
+    btnBoxing.className = !isRunner
+        ? 'mode-pill-active p-3 rounded-2xl border border-pink-400 bg-slate-800/80 cursor-pointer transition flex items-center gap-3'
+        : 'p-3 rounded-2xl border border-slate-700 bg-slate-800/50 text-slate-300 cursor-pointer transition flex items-center gap-3 hover:border-pink-400/50';
+
+    document.getElementById('selector-runner-stages').classList.toggle('hidden', !isRunner);
+    document.getElementById('selector-boxing-rivals').classList.toggle('hidden', isRunner);
+
+    renderStageAndRivalSelectors();
+}
+
+function renderStageAndRivalSelectors() {
+    const stageGrid = document.getElementById('stage-cards-grid');
+    stageGrid.innerHTML = STAGES.map(st => {
+        const active = st.id === state.selectedStageId;
+        const cleared = state.clearedStages.includes(st.id);
+        return `
+            <button type="button" data-stage-id="${st.id}" class="stage-select-btn p-2.5 rounded-xl border text-left transition cursor-pointer ${
+                active
+                    ? 'border-cyan-400 bg-cyan-500/15 shadow-[0_0_14px_rgba(0,243,255,0.25)]'
+                    : 'border-slate-700 bg-slate-800/60 hover:border-slate-500'
+            }">
+                <div class="flex items-center justify-between text-[10px] font-tech mb-0.5">
+                    <span class="text-cyan-300 font-bold">${st.code}</span>
+                    <span class="text-emerald-300">${cleared ? '✅ 已通關' : `+${st.baseCredits} CR`}</span>
+                </div>
+                <div class="text-xs font-black text-white truncate">${st.name}</div>
+                <div class="text-[10px] text-slate-400 mt-0.5">目標 ${st.targetScore} 分</div>
+            </button>
+        `;
+    }).join('');
+
+    stageGrid.querySelectorAll('.stage-select-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            state.selectedStageId = parseInt(btn.getAttribute('data-stage-id'), 10) || 0;
+            generateRoundMissions('RUNNER');
+            syncModeHUDVisibility();
+        });
+    });
+
+    const rivalGrid = document.getElementById('rival-cards-grid');
+    rivalGrid.innerHTML = BOXING_RIVALS.map(rv => {
+        const active = rv.id === state.selectedRivalId;
+        const defeated = state.defeatedRivals.includes(rv.id);
+        return `
+            <button type="button" data-rival-id="${rv.id}" class="rival-select-btn p-2.5 rounded-xl border text-left transition cursor-pointer ${
+                active
+                    ? 'border-pink-400 bg-pink-500/15 shadow-[0_0_14px_rgba(255,0,127,0.25)]'
+                    : 'border-slate-700 bg-slate-800/60 hover:border-slate-500'
+            }">
+                <div class="flex items-center justify-between text-[10px] font-bold mb-0.5">
+                    <span class="text-amber-300">${rv.rank}</span>
+                    <span class="text-emerald-300">${defeated ? '🏆 已制霸' : `+${rv.rewardCredits} CR`}</span>
+                </div>
+                <div class="text-xs font-black text-white truncate">${rv.name}</div>
+                <div class="text-[10px] text-slate-400 mt-0.5">HP ${rv.maxHp} · 破防 ${rv.staggerMax}</div>
+            </button>
+        `;
+    }).join('');
+
+    rivalGrid.querySelectorAll('.rival-select-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            state.selectedRivalId = parseInt(btn.getAttribute('data-rival-id'), 10) || 0;
+            generateRoundMissions('BOXING');
+            syncModeHUDVisibility();
+        });
+    });
+}
+
+// ==========================================
+// 8. 麥克風聲控引擎與測試降級支援
+// ==========================================
+async function initMicrophone() {
+    const badge = document.getElementById('mic-status-badge');
+    if (state.micActive && state.audioContext) {
+        if (state.audioContext.state === 'suspended') {
+            await state.audioContext.resume();
+        }
+        return true;
+    }
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span>瀏覽器不支援麥克風，已啟用鍵盤/測試模式`;
+        badge.className = 'text-[11px] font-bold flex items-center gap-1.5 text-amber-300';
+        return false;
+    }
+
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+                echoCancellation: true,
+                noiseSuppression: true,
+                autoGainControl: false
+            }
+        });
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const audioCtx = new AudioCtx();
+        const analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 512;
+        analyser.smoothingTimeConstant = 0.35;
+
+        const source = audioCtx.createMediaStreamSource(stream);
+        source.connect(analyser);
+
+        state.micStream = stream;
+        state.audioContext = audioCtx;
+        state.analyser = analyser;
+        state.timeDomainData = new Uint8Array(analyser.fftSize);
+        state.micActive = true;
+
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>麥克風已連線`;
+        badge.className = 'text-[11px] font-bold flex items-center gap-1.5 text-emerald-400';
+        return true;
+    } catch (_) {
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span>未授權麥克風（可用空白鍵 / 測試鍵遊玩）`;
+        badge.className = 'text-[11px] font-bold flex items-center gap-1.5 text-amber-300';
+        return false;
+    }
+}
+
+function updateVolumeMeter(dt) {
+    let micVol = 0;
+    if (state.micActive && state.analyser && state.timeDomainData) {
+        state.analyser.getByteTimeDomainData(state.timeDomainData);
+        let sumSq = 0;
+        for (let i = 0; i < state.timeDomainData.length; i++) {
+            const norm = (state.timeDomainData[i] - 128) / 128;
+            sumSq += norm * norm;
+        }
+        const rms = Math.sqrt(sumSq / state.timeDomainData.length);
+        // 靈敏度滑桿調整基準映射（門檻越低，較小音量也能達到更高百分比）
+        const sensFactor = 65 / Math.max(20, state.sensitivityThreshold);
+        micVol = Math.min(100, Math.round(rms * 360 * sensFactor));
+    }
+
+    // 手動測試/鍵盤按住時的模擬音量疊加
+    state.manualBoostVolume = Math.max(0, state.manualBoostVolume - dt * 160);
+    state.rawVolume = Math.min(100, Math.max(micVol, Math.round(state.manualBoostVolume)));
+
+    const lerpRate = state.rawVolume > state.smoothVolume ? 26 : 12;
+    state.smoothVolume += (state.rawVolume - state.smoothVolume) * Math.min(1, dt * lerpRate);
+    if (state.smoothVolume < 1.2 && state.rawVolume === 0) state.smoothVolume = 0;
+
+    if (state.smoothVolume > state.peakVolume) {
+        state.peakVolume = state.smoothVolume;
+    } else {
+        state.peakVolume = Math.max(0, state.peakVolume - dt * 28);
+    }
+
+    const volInt = Math.round(state.smoothVolume);
+    const pkInt = Math.round(state.peakVolume);
+    document.getElementById('volume-percent').textContent = `${volInt}%`;
+    document.getElementById('peak-percent').textContent = `${pkInt}%`;
+    document.getElementById('volume-bar').style.width = `${Math.min(100, volInt)}%`;
+}
+
+// ==========================================
+// 9. 聲波闖關 (Sonic Jumper) 邏輯與高風險回報
+// ==========================================
+function getGroundY() {
+    return Math.max(210, canvas.height - Math.max(95, canvas.height * 0.17));
+}
+
+function triggerJump() {
+    if (state.phase !== 'PLAYING' || state.mode !== 'RUNNER') return;
+    const p = state.player;
+    if (p.grounded) {
+        p.vy = -Math.max(580, canvas.height * 0.86);
+        p.grounded = false;
+        SoundFX.jump();
+        spawnParticles(p.x, p.y, '#00f3ff', 10, 140);
+    }
+}
+
+function triggerSonicBlast() {
+    if (state.phase !== 'PLAYING' || state.mode !== 'RUNNER') return;
+    const p = state.player;
+    const resLv = state.upgrades.resonance || 0;
+    const cost = Math.max(20, 35 - resLv * 2);
+    if (state.energy >= cost && !p.isSonicBlast) {
+        state.energy = Math.max(0, state.energy - cost);
+        p.isSonicBlast = true;
+        p.blastTimer = 0.62;
+        p.invincibleTimer = Math.max(p.invincibleTimer, 0.72);
+        state.shakeTime = 0.24;
+        state.shakeIntensity = 9;
+        state.flashAlpha = 0.28;
+        state.flashColor = '#ff007f';
+        SoundFX.blast();
+        state.shockwaves.push({
+            x: p.x + 12,
+            y: p.y - p.height * 0.5,
+            radius: 16,
+            maxRadius: 170,
+            color: '#ff007f',
+            alpha: 0.9
+        });
+        spawnParticles(p.x, p.y - p.height * 0.5, '#ff007f', 20, 260);
+        spawnFloatingText(p.x + 20, p.y - p.height - 14, '🌊 聲波衝刺！', '#ff66b2');
+    }
+}
+
+// 超載音爆：累積滿 100% 可引爆全螢幕衝擊波，摧毀前方障礙並轉化為高分
+function triggerOverdriveShockwave() {
+    if (state.phase !== 'PLAYING' || state.mode !== 'RUNNER') return;
+    if (state.overdriveCharge < 100) return;
+
+    state.overdriveCharge = 0;
+    state.runStats.overdriveUsed += 1;
+    updateMissionProgress('use_overdrive', state.runStats.overdriveUsed, 'SET');
+
+    const p = state.player;
+    p.invincibleTimer = Math.max(p.invincibleTimer, 1.1);
+    state.shakeTime = 0.38;
+    state.shakeIntensity = 14;
+    state.flashAlpha = 0.38;
+    state.flashColor = '#fbbf24';
+    SoundFX.blast();
+
+    state.shockwaves.push({
+        x: p.x,
+        y: p.y - p.height * 0.5,
+        radius: 24,
+        maxRadius: Math.max(canvas.width * 0.75, 420),
+        color: '#fbbf24',
+        alpha: 0.95
+    });
+
+    let clearedCount = 0;
+    for (const obs of state.obstacles) {
+        if (!obs.broken && obs.x > p.x - 40) {
+            obs.broken = true;
+            clearedCount += 1;
+            spawnParticles(obs.x + obs.w * 0.5, obs.y + obs.h * 0.5, '#fbbf24', 12, 240);
+        }
+    }
+    const bonus = 120 + clearedCount * 45;
+    state.score += bonus;
+    spawnFloatingText(canvas.width * 0.45, canvas.height * 0.35, `💥 超載音爆 +${bonus} 分！`, '#fbbf24');
+}
+
+function addComboScore(basePoints) {
+    state.comboTimer = 2.8 + (state.upgrades.combo || 0) * 0.25;
+    const gained = Math.round(basePoints * state.combo);
+    state.score += gained;
+    const stage = STAGES[state.selectedStageId] || STAGES[0];
+    updateMissionProgress('reach_stage', state.score, 'MAX');
+    if (state.score > state.highScore) {
+        state.highScore = state.score;
+        safeSetStorage(STORAGE_KEYS.highScore, String(state.highScore));
+    }
+
+    // 檢查「關卡自動進 Boss 戰」開關（預設關閉，僅在開啟且達每 600 分里程碑時彈出確認提示）
+    if (
+        state.autoBossEnabled &&
+        !state.bossPromptOpen &&
+        state.score - state.lastBossPromptScore >= 600
+    ) {
+        state.lastBossPromptScore = Math.floor(state.score / 600) * 600;
+        state.bossPromptOpen = true;
+        showToast('偵測到 Boss 訊號！是否切換至 1v1 聲控拳擊對戰？', {
+            confirmText: '進入拳擊戰',
+            duration: 9000,
+            onConfirm: () => {
+                switchGameMode('BOXING', { autoStart: true });
+            }
+        });
+        setTimeout(() => { state.bossPromptOpen = false; }, 9200);
+    }
+
+    // 推進 Combo
+    if (state.combo < 8 && Math.random() < 0.55) {
+        state.combo = Math.min(8, state.combo + 1);
+        state.runStats.maxCombo = Math.max(state.runStats.maxCombo, state.combo);
+        updateMissionProgress('combo_goal', state.combo, 'MAX');
+    }
+
+    // 若已達扇區目標分數且尚未跳出過提示，給出慶祝提示（不強制中斷玩家繼續衝高分）
+    if (!state.stageGoalReachedNotified && state.score >= stage.targetScore) {
+        state.stageGoalReachedNotified = true;
+        SoundFX.mission();
+        showToast(`🎉 已達成 ${stage.code} ${stage.name} 目標分數（${stage.targetScore} 分）！可繼續衝分或隨時結算領獎`);
+    }
+}
+
+function spawnRunnerEntities(dt) {
+    const stage = STAGES[state.selectedStageId] || STAGES[0];
+    const groundY = getGroundY();
+    state.player.groundY = groundY;
+
+    // 障礙物生成（普通地刺/無人機、高風險共鳴水晶牆、高空浮台）
+    state.spawnTimer -= dt * stage.speedMult;
+    if (state.spawnTimer <= 0) {
+        const roll = Math.random();
+        const x = canvas.width + 60;
+        if (roll < 0.28) {
+            // 需聲波衝刺震碎的「共鳴水晶牆」
+            const h = 76;
+            state.obstacles.push({
+                type: 'CRYSTAL',
+                x,
+                y: groundY - h,
+                w: 34,
+                h,
+                broken: false,
+                color: '#ff007f'
+            });
+            // 水晶牆後方放一顆高價值共鳴核心（高風險高回報）
+            state.cores.push({
+                x: x + 72,
+                y: groundY - 46,
+                r: 12,
+                highValue: true,
+                collected: false
+            });
+            state.spawnTimer = 1.45 + Math.random() * 0.5;
+        } else if (roll < 0.62) {
+            // 地面雷射地刺
+            const w = 36;
+            const h = 38;
+            state.obstacles.push({
+                type: 'SPIKE',
+                x,
+                y: groundY - h,
+                w,
+                h,
+                broken: false,
+                color: '#f43f5e'
+            });
+            state.spawnTimer = 1.15 + Math.random() * 0.55;
+        } else if (roll < 0.85) {
+            // 巡邏無人機 + 高空路線共鳴核心
+            const h = 34;
+            const hoverY = groundY - 96;
+            state.obstacles.push({
+                type: 'DRONE',
+                x,
+                y: hoverY,
+                baseY: hoverY,
+                w: 44,
+                h,
+                phase: Math.random() * Math.PI * 2,
+                broken: false,
+                color: '#a855f7'
+            });
+            state.cores.push({
+                x: x + 10,
+                y: groundY - 142,
+                r: 11,
+                highValue: true,
+                collected: false
+            });
+            state.spawnTimer = 1.35 + Math.random() * 0.5;
+        } else {
+            // 浮空能量平台（提供更高落點與雙重影子）
+            const platW = 135;
+            const platH = 16;
+            const platY = groundY - 82;
+            state.platforms.push({
+                x,
+                y: platY,
+                w: platW,
+                h: platH
+            });
+            state.cores.push({
+                x: x + platW * 0.5,
+                y: platY - 28,
+                r: 11,
+                highValue: false,
+                collected: false
+            });
+            state.spawnTimer = 1.3 + Math.random() * 0.45;
+        }
+    }
+
+    // 共鳴核心生成
+    state.coreSpawnTimer -= dt * stage.speedMult;
+    if (state.coreSpawnTimer <= 0) {
+        const highRoute = Math.random() < 0.45;
+        state.cores.push({
+            x: canvas.width + 40,
+            y: groundY - (highRoute ? 115 : 36),
+            r: 11,
+            highValue: highRoute,
+            collected: false
+        });
+        state.coreSpawnTimer = 0.85 + Math.random() * 0.55;
+    }
+
+    // 戰術道具生成（護盾 / 磁鐵 / 子彈時間）
+    state.powerupSpawnTimer -= dt;
+    if (state.powerupSpawnTimer <= 0) {
+        const types = ['SHIELD', 'MAGNET', 'SLOWMO'];
+        const pType = types[Math.floor(Math.random() * types.length)];
+        state.powerups.push({
+            type: pType,
+            x: canvas.width + 50,
+            y: groundY - (65 + Math.random() * 65),
+            r: 16,
+            collected: false
+        });
+        state.powerupSpawnTimer = 8.5 + Math.random() * 4.5;
+    }
+}
+
+function updateRunner(dt) {
+    const stage = STAGES[state.selectedStageId] || STAGES[0];
+    const p = state.player;
+    const resLv = state.upgrades.resonance || 0;
+    const chargeMult = 1 + resLv * 0.18;
+
+    // 聲控三段指令判定
+    const vol = state.smoothVolume;
+    const walkThresh = Math.max(8, state.sensitivityThreshold * 0.34);
+    const jumpThresh = state.sensitivityThreshold;
+    const blastThresh = Math.min(95, state.sensitivityThreshold * 1.65);
+
+    const hasKeyboardMove = state.manualBoostVolume > 10;
+    const isMoving = vol >= walkThresh || hasKeyboardMove;
+
+    if (vol >= blastThresh) {
+        triggerSonicBlast();
+    } else if (vol >= jumpThresh && p.grounded) {
+        triggerJump();
+    }
+
+    // 能量與超載充能回復
+    const regenRate = (isMoving ? 14 : 22) * chargeMult;
+    state.energy = Math.min(100, state.energy + regenRate * dt);
+    if (isMoving) {
+        state.overdriveCharge = Math.min(100, state.overdriveCharge + (6.5 * chargeMult) * dt);
+    }
+
+    // 更新超載音爆按鈕狀態
+    const odBtn = document.getElementById('btn-overdrive-blast');
+    const odReady = state.overdriveCharge >= 100;
+    odBtn.disabled = !odReady;
+    odBtn.classList.toggle('opacity-50', !odReady);
+    odBtn.classList.toggle('btn-gold', odReady);
+    odBtn.classList.toggle('text-slate-950', odReady);
+    odBtn.classList.toggle('text-pink-300', !odReady);
+
+    // 道具計時與 Combo 衰減
+    if (p.invincibleTimer > 0) p.invincibleTimer = Math.max(0, p.invincibleTimer - dt);
+    if (p.blastTimer > 0) {
+        p.blastTimer = Math.max(0, p.blastTimer - dt);
+        if (p.blastTimer === 0) p.isSonicBlast = false;
+    }
+    if (p.magnetTimer > 0) p.magnetTimer = Math.max(0, p.magnetTimer - dt);
+    if (p.slowmoTimer > 0) p.slowmoTimer = Math.max(0, p.slowmoTimer - dt);
+
+    if (state.comboTimer > 0) {
+        state.comboTimer -= dt;
+        if (state.comboTimer <= 0) {
+            state.combo = 1;
+        }
+    }
+
+    // 速度與背景捲動
+    const slowScale = p.slowmoTimer > 0 ? 0.65 : 1.0;
+    const blastBoost = p.isSonicBlast ? 1.55 : 1.0;
+    const moveFactor = isMoving ? (0.72 + (vol / 100) * 0.55) : 0.18;
+    state.currentSpeed = state.baseSpeed * stage.speedMult * moveFactor * blastBoost * slowScale;
+    state.bgScroll += state.currentSpeed * dt;
+
+    if (isMoving) {
+        state.distanceMeters += state.currentSpeed * dt * 0.04;
+        addComboScore(state.currentSpeed * dt * 0.14);
+    }
+
+    // 垂直物理與浮空平台落點
+    const prevY = p.y;
+    const gravity = Math.max(1450, canvas.height * 2.15);
+    p.vy += gravity * dt;
+    p.y += p.vy * dt;
+
+    let landedOnPlatform = false;
+    if (p.vy >= 0) {
+        for (const plat of state.platforms) {
+            const withinX = p.x + p.width * 0.35 > plat.x && p.x - p.width * 0.35 < plat.x + plat.w;
+            if (withinX && prevY <= plat.y + 8 && p.y >= plat.y) {
+                p.y = plat.y;
+                p.vy = 0;
+                p.grounded = true;
+                landedOnPlatform = true;
+                break;
+            }
+        }
+    }
+
+    if (!landedOnPlatform) {
+        if (p.y >= p.groundY) {
+            p.y = p.groundY;
+            p.vy = 0;
+            p.grounded = true;
+        } else {
+            p.grounded = false;
+        }
+    }
+
+    // 殘影軌跡
+    if (p.isSonicBlast || p.invincibleTimer > 0 || state.currentSpeed > 380) {
+        p.trail.push({ x: p.x, y: p.y, size: p.width, alpha: 0.45 });
+        if (p.trail.length > 8) p.trail.shift();
+    }
+    for (const tr of p.trail) tr.alpha *= 0.88;
+
+    spawnRunnerEntities(dt);
+
+    // 平台移動
+    for (let i = state.platforms.length - 1; i >= 0; i--) {
+        const plat = state.platforms[i];
+        plat.x -= state.currentSpeed * dt;
+        if (plat.x + plat.w < -80) state.platforms.splice(i, 1);
+    }
+
+    // 共鳴核心移動與吸收
+    const pxCenter = p.x;
+    const pyCenter = p.y - p.height * 0.5;
+    for (let i = state.cores.length - 1; i >= 0; i--) {
+        const c = state.cores[i];
+        c.x -= state.currentSpeed * dt;
+        if (p.magnetTimer > 0) {
+            const dx = pxCenter - c.x;
+            const dy = pyCenter - c.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist < 240 && dist > 1) {
+                c.x += (dx / dist) * 420 * dt;
+                c.y += (dy / dist) * 420 * dt;
+            }
+        }
+        const hitDist = Math.hypot(pxCenter - c.x, pyCenter - c.y);
+        if (!c.collected && hitDist < p.width * 0.55 + c.r) {
+            c.collected = true;
+            state.runStats.coresCollected += 1;
+            updateMissionProgress('collect_cores', state.runStats.coresCollected, 'SET');
+            state.overdriveCharge = Math.min(100, state.overdriveCharge + (c.highValue ? 24 : 14));
+            state.energy = Math.min(100, state.energy + 12);
+            addComboScore(c.highValue ? 80 : 40);
+            SoundFX.core();
+            spawnParticles(c.x, c.y, c.highValue ? '#fbbf24' : '#00f3ff', 8, 120);
+            spawnFloatingText(c.x, c.y - 12, c.highValue ? '💎 +80' : '✦ +40', c.highValue ? '#fbbf24' : '#00f3ff');
+            state.cores.splice(i, 1);
+            continue;
+        }
+        if (c.x < -60) state.cores.splice(i, 1);
+    }
+
+    // 道具移動與拾取
+    for (let i = state.powerups.length - 1; i >= 0; i--) {
+        const pw = state.powerups[i];
+        pw.x -= state.currentSpeed * dt;
+        const hitDist = Math.hypot(pxCenter - pw.x, pyCenter - pw.y);
+        if (!pw.collected && hitDist < p.width * 0.55 + pw.r) {
+            pw.collected = true;
+            SoundFX.core();
+            if (pw.type === 'SHIELD') {
+                p.shieldCharges = Math.min(3, p.shieldCharges + 1);
+                spawnFloatingText(pw.x, pw.y - 14, '🛡️ 能量護盾 +1', '#38bdf8');
+            } else if (pw.type === 'MAGNET') {
+                p.magnetTimer = 7.0;
+                spawnFloatingText(pw.x, pw.y - 14, '🧲 共鳴磁鐵 7s', '#c084fc');
+            } else {
+                p.slowmoTimer = 5.5;
+                spawnFloatingText(pw.x, pw.y - 14, '⏳ 子彈時間 5.5s', '#34d399');
+            }
+            spawnParticles(pw.x, pw.y, '#38bdf8', 12, 150);
+            state.powerups.splice(i, 1);
+            continue;
+        }
+        if (pw.x < -60) state.powerups.splice(i, 1);
+    }
+
+    // 障礙物移動與碰撞
+    const pBox = {
+        left: p.x - p.width * 0.36,
+        right: p.x + p.width * 0.36,
+        top: p.y - p.height * 0.85,
+        bottom: p.y - 4
+    };
+
+    for (let i = state.obstacles.length - 1; i >= 0; i--) {
+        const obs = state.obstacles[i];
+        obs.x -= state.currentSpeed * dt;
+        if (obs.type === 'DRONE') {
+            obs.phase += dt * 4.5;
+            obs.y = obs.baseY + Math.sin(obs.phase) * 16;
+        }
+
+        if (!obs.broken) {
+            const overlap =
+                pBox.right > obs.x + 4 &&
+                pBox.left < obs.x + obs.w - 4 &&
+                pBox.bottom > obs.y + 4 &&
+                pBox.top < obs.y + obs.h - 4;
+
+            if (overlap) {
+                if (obs.type === 'CRYSTAL' && p.isSonicBlast) {
+                    obs.broken = true;
+                    state.runStats.crystalsBroken += 1;
+                    updateMissionProgress('break_crystals', state.runStats.crystalsBroken, 'SET');
+                    addComboScore(130);
+                    state.shakeTime = 0.16;
+                    state.shakeIntensity = 6;
+                    SoundFX.core();
+                    spawnParticles(obs.x + obs.w * 0.5, obs.y + obs.h * 0.5, '#ff007f', 16, 220);
+                    spawnFloatingText(obs.x, obs.y - 10, '💥 破晶 +130', '#ff66b2');
+                } else if (p.invincibleTimer <= 0) {
+                    if (p.shieldCharges > 0) {
+                        p.shieldCharges -= 1;
+                        p.invincibleTimer = 1.1;
+                        obs.broken = true;
+                        state.shakeTime = 0.16;
+                        state.shakeIntensity = 6;
+                        SoundFX.hit();
+                        spawnFloatingText(p.x, p.y - p.height - 12, '🛡️ 護盾抵擋！', '#38bdf8');
+                    } else {
+                        state.runStats.damageTaken += 1;
+                        SoundFX.hit();
+                        finishRound('RUNNER', false);
+                        return;
+                    }
+                }
+            }
+        }
+
+        if (obs.x + obs.w < -80) state.obstacles.splice(i, 1);
+    }
+}
+
+// ==========================================
+// 10. 1v1 聲控拳擊 (Sonic Boxer) 邏輯、甜區與破防
+// ==========================================
+function calculatePunchPowerFromVolume() {
+    const vol = state.smoothVolume;
+    const pwrLv = state.upgrades.power || 0;
+    const powerScale = 1 + pwrLv * 0.15;
+
+    // 音量甜區為 55% ~ 77%（精準控制而非盲目最大音量）
+    const inSweetSpot = vol >= 55 && vol <= 77;
+    const rawPower = Math.min(100, Math.max(15, Math.round(vol * 1.12 * (inSweetSpot ? 1.25 : 1.0))));
+    const finalPower = Math.min(125, Math.round(rawPower * powerScale));
+
+    let type = 'JAB';
+    if (vol >= 70 || finalPower >= 78) type = 'SONIC';
+    else if (vol >= state.sensitivityThreshold || finalPower >= 45) type = 'HOOK';
+
+    return { power: finalPower, type, inSweetSpot };
+}
+
+function executePlayerPunch(forcedTier = null) {
+    if (state.phase !== 'PLAYING' || state.mode !== 'BOXING') return;
+    const b = state.boxing;
+    if (b.matchResult || b.playerPunchAnim > 0.14) return;
+
+    let { power, type, inSweetSpot } = calculatePunchPowerFromVolume();
+    if (forcedTier === 'JAB') {
+        type = 'JAB';
+        power = Math.max(26, Math.min(48, power));
+    } else if (forcedTier === 'HOOK') {
+        type = 'HOOK';
+        power = Math.max(58, Math.min(82, power));
+    } else if (forcedTier === 'SONIC') {
+        type = 'SONIC';
+        power = Math.max(82, power);
+    }
+
+    b.playerPunchAnim = 0.28;
+    b.playerPunchType = type;
+    b.playerPunchPower = power;
+    b.playerSweetSpotHit = inSweetSpot;
+    b.playerX = b.playerBaseX + (type === 'SONIC' ? 95 : 70);
+
+    document.getElementById('boxer-tier-label').textContent =
+        `招式：${type === 'SONIC' ? '🌊 聲波昇龍拳' : type === 'HOOK' ? '💥 重直拳' : '👊 刺拳'}${inSweetSpot ? ' ★甜區' : ''}`;
+    document.getElementById('boxer-power-readout').textContent = `PWR ${power}`;
+
+    SoundFX.punch(power);
+    spawnParticles(b.playerX + 26, getGroundY() - 55, inSweetSpot ? '#fbbf24' : '#00f3ff', 8, 150);
+
+    // 命中判定（對手未處於高速閃避位移時命中）
+    const isStunned = b.enemyStunnedTimer > 0;
+    const isTelegraph = b.enemyState === 'TELEGRAPH';
+
+    let dmg = Math.max(5, Math.round(power * 0.24));
+    let staggerGain = Math.round(power * 0.34);
+
+    if (inSweetSpot) {
+        dmg = Math.round(dmg * 1.35);
+        staggerGain = Math.round(staggerGain * 1.35);
+        b.sweetSpotHits += 1;
+        updateMissionProgress('sweet_or_parry', b.sweetSpotHits + b.parryCount, 'SET');
+    }
+    if (isTelegraph) {
+        dmg = Math.round(dmg * 1.3);
+        staggerGain = Math.round(staggerGain * 1.45);
+    }
+    if (isStunned) {
+        dmg = Math.round(dmg * 1.55);
+    }
+
+    b.enemyHp = Math.max(0, b.enemyHp - dmg);
+    b.enemyHitFlash = 0.16;
+    b.enemyX = b.enemyBaseX + Math.min(42, dmg * 1.1);
+    b.comboHits += 1;
+    b.maxComboHits = Math.max(b.maxComboHits, b.comboHits);
+    updateMissionProgress('combo_hits', b.maxComboHits, 'SET');
+
+    if (power >= 65) {
+        b.highPowerHits += 1;
+        updateMissionProgress('heavy_punches', b.highPowerHits, 'SET');
+    }
+
+    const resLv = state.upgrades.resonance || 0;
+    b.resonanceCharge = Math.min(100, b.resonanceCharge + (8 + power * 0.12) * (1 + resLv * 0.18));
+
+    if (!isStunned) {
+        b.enemyStagger = Math.min(b.enemyStaggerMax, b.enemyStagger + staggerGain);
+        if (b.enemyStagger >= b.enemyStaggerMax) {
+            b.enemyStagger = 0;
+            b.enemyStunnedTimer = 1.65;
+            b.enemyState = 'STUNNED';
+            state.shakeTime = 0.25;
+            state.shakeIntensity = 9;
+            SoundFX.stagger();
+            spawnFloatingText(b.enemyX, getGroundY() - 105, '💫 破防暈眩！重擊機會！', '#fbbf24');
+        }
+    }
+
+    spawnFloatingText(
+        b.enemyX,
+        getGroundY() - 78,
+        `${inSweetSpot ? '★甜區 ' : ''}-${dmg} (PWR ${power})`,
+        inSweetSpot ? '#fbbf24' : type === 'SONIC' ? '#ff66b2' : '#00f3ff'
+    );
+
+    if (b.enemyHp <= 0) {
+        finishRound('BOXING', true);
+    }
+}
+
+function triggerBoxingDodge(dir) {
+    if (state.phase !== 'PLAYING' || state.mode !== 'BOXING') return;
+    const b = state.boxing;
+    if (b.matchResult || b.playerDodgeTimer > 0) return;
+    b.playerDodgeTimer = 0.28;
+    b.playerDodgeDir = dir;
+    SoundFX.jump();
+}
+
+function updateBoxing(dt) {
+    const b = state.boxing;
+    if (b.matchResult) return;
+
+    const rival = BOXING_RIVALS[state.selectedRivalId] || BOXING_RIVALS[0];
+    const groundY = getGroundY();
+    const centerX = canvas.width * 0.5;
+    b.playerBaseX = Math.max(120, centerX - Math.min(190, canvas.width * 0.22));
+    b.enemyBaseX = Math.min(canvas.width - 120, centerX + Math.min(190, canvas.width * 0.22));
+
+    // 音量觸發拳擊（中高聲出拳，低聲保持守勢）
+    const vol = state.smoothVolume;
+    const punchThresh = Math.max(24, state.sensitivityThreshold * 0.85);
+    if (vol >= punchThresh && b.playerPunchAnim <= 0.04) {
+        executePlayerPunch(null);
+    }
+
+    // 玩家位置、動畫與閃避
+    if (b.playerPunchAnim > 0) {
+        b.playerPunchAnim = Math.max(0, b.playerPunchAnim - dt);
+    } else {
+        let targetX = b.playerBaseX;
+        if (b.playerDodgeTimer > 0) {
+            b.playerDodgeTimer = Math.max(0, b.playerDodgeTimer - dt);
+            targetX = b.playerBaseX + b.playerDodgeDir * 58;
+        }
+        b.playerX += (targetX - b.playerX) * Math.min(1, dt * 16);
+    }
+    if (b.playerHitFlash > 0) b.playerHitFlash = Math.max(0, b.playerHitFlash - dt);
+
+    // 敵方 AI 狀態機（IDLE -> TELEGRAPH 破防前搖 -> STRIKE 出拳 -> IDLE）
+    if (b.enemyHitFlash > 0) b.enemyHitFlash = Math.max(0, b.enemyHitFlash - dt);
+    if (b.enemyPunchAnim > 0) b.enemyPunchAnim = Math.max(0, b.enemyPunchAnim - dt);
+
+    if (b.enemyStunnedTimer > 0) {
+        b.enemyStunnedTimer = Math.max(0, b.enemyStunnedTimer - dt);
+        b.enemyX += (b.enemyBaseX + 24 - b.enemyX) * Math.min(1, dt * 10);
+        if (b.enemyStunnedTimer === 0) {
+            b.enemyState = 'IDLE';
+            b.enemyStateTimer = 0.75;
+        }
+        return;
+    }
+
+    b.enemyStateTimer -= dt;
+    if (b.enemyState === 'IDLE') {
+        b.enemyX += (b.enemyBaseX - b.enemyX) * Math.min(1, dt * 12);
+        if (b.enemyStateTimer <= 0) {
+            b.enemyState = 'TELEGRAPH';
+            b.enemyNextHeavy = Math.random() < 0.45;
+            b.enemyStateTimer = b.enemyNextHeavy ? 0.92 : 0.72;
+            spawnFloatingText(b.enemyX, groundY - 96, b.enemyNextHeavy ? '⚠️ 重拳前搖！' : '⚡ 出拳前搖！', '#f43f5e');
+        }
+    } else if (b.enemyState === 'TELEGRAPH') {
+        // 前搖期間微後拉提示玩家反擊或格擋
+        b.enemyX += (b.enemyBaseX + 18 - b.enemyX) * Math.min(1, dt * 10);
+        if (b.enemyStateTimer <= 0) {
+            b.enemyState = 'STRIKE';
+            b.enemyPunchAnim = 0.26;
+            b.enemyX = b.playerX + 52;
+            b.enemyStateTimer = 0.35;
+
+            const dodged = b.playerDodgeTimer > 0;
+            if (dodged) {
+                spawnFloatingText(b.playerX, groundY - 82, '💨 閃避成功！', '#38bdf8');
+            } else {
+                const rawEnemyDmg = (b.enemyNextHeavy ? 20 : 12) * rival.dmgScale;
+                const guardLv = state.upgrades.guard || 0;
+                const guardReduction = Math.min(0.82, 0.55 + guardLv * 0.05);
+
+                if (b.playerGuard) {
+                    const chipDmg = Math.max(1, Math.round(rawEnemyDmg * (1 - guardReduction)));
+                    b.playerHp = Math.max(0, b.playerHp - chipDmg);
+                    b.parryCount += 1;
+                    b.enemyStagger = Math.min(b.enemyStaggerMax, b.enemyStagger + 26);
+                    updateMissionProgress('sweet_or_parry', b.sweetSpotHits + b.parryCount, 'SET');
+                    SoundFX.hit();
+                    spawnFloatingText(b.playerX, groundY - 82, `🛡️ 格擋反震 -${chipDmg}`, '#34d399');
+                } else {
+                    const hitDmg = Math.max(3, Math.round(rawEnemyDmg));
+                    b.playerHp = Math.max(0, b.playerHp - hitDmg);
+                    b.playerHitFlash = 0.2;
+                    b.comboHits = 0;
+                    state.shakeTime = 0.2;
+                    state.shakeIntensity = 8;
+                    SoundFX.hit();
+                    spawnFloatingText(b.playerX, groundY - 82, `💥 受到重擊 -${hitDmg}`, '#f43f5e');
+                }
+            }
+        }
+    } else if (b.enemyState === 'STRIKE') {
+        b.enemyX += (b.enemyBaseX - b.enemyX) * Math.min(1, dt * 14);
+        if (b.enemyStateTimer <= 0) {
+            b.enemyState = 'IDLE';
+            b.enemyStateTimer = Math.max(0.85, rival.attackInterval * 0.55);
+            if (b.playerHp <= 0) {
+                finishRound('BOXING', false);
+            }
+        }
+    }
+}
+
+// ==========================================
+// 11. 回合結算與獎勵計算
+// ==========================================
+function finishRound(mode, victory) {
+    if (state.phase === 'GAMEOVER') return;
+    state.phase = 'GAMEOVER';
+
+    const comboLv = state.upgrades.combo || 0;
+    const bonusMult = 1 + comboLv * 0.12;
+
+    let missionCredits = 0;
+    let missionStars = 0;
+    for (const m of state.missions) {
+        if (m.done) {
+            missionCredits += m.rewardCr;
+            missionStars += m.rewardStar;
+        }
+    }
+
+    let baseReward = 0;
+    let baseStars = 0;
+    const titleEl = document.getElementById('game-over-title');
+    const subEl = document.getElementById('game-over-subtitle');
+    const badgeEl = document.getElementById('summary-badge');
+    const nextBtn = document.getElementById('next-goal-btn');
+
+    if (mode === 'RUNNER') {
+        const stage = STAGES[state.selectedStageId] || STAGES[0];
+        const cleared = state.score >= stage.targetScore;
+        baseReward = cleared ? stage.baseCredits : Math.round(stage.baseCredits * 0.35);
+        baseStars = cleared ? 1 : 0;
+        if (cleared && !state.clearedStages.includes(stage.id)) {
+            state.clearedStages.push(stage.id);
+            safeSetStorage(STORAGE_KEYS.clearedStages, JSON.stringify(state.clearedStages));
+        }
+
+        badgeEl.textContent = `${stage.code} ${stage.name}`;
+        titleEl.textContent = cleared ? '🎉 扇區目標達成！' : '⚡ 本局挑戰結束';
+        titleEl.className = `text-2xl md:text-3xl font-black mb-1 ${cleared ? 'neon-text-cyan text-cyan-200' : 'neon-text-pink text-pink-200'}`;
+        subEl.textContent = cleared
+            ? `已突破 ${stage.targetScore} 分門檻，可前往下一扇區或升級聲能！`
+            : `距離扇區目標 ${stage.targetScore} 分還差 ${Math.max(0, stage.targetScore - state.score)} 分，再接再厲！`;
+
+        document.getElementById('stat-1-label').textContent = '本局得分';
+        document.getElementById('final-score').textContent = String(state.score);
+        nextBtn.textContent = state.selectedStageId < STAGES.length - 1 ? '⏭️ 下一扇區' : '🔁 回到 S-01';
+        nextBtn.classList.remove('hidden');
+    } else {
+        const rival = BOXING_RIVALS[state.selectedRivalId] || BOXING_RIVALS[0];
+        state.boxing.matchResult = victory ? 'WIN' : 'LOSE';
+        baseReward = victory ? rival.rewardCredits : Math.round(rival.rewardCredits * 0.25);
+        baseStars = victory ? 2 : 0;
+        if (victory && !state.defeatedRivals.includes(rival.id)) {
+            state.defeatedRivals.push(rival.id);
+            safeSetStorage(STORAGE_KEYS.defeatedRivals, JSON.stringify(state.defeatedRivals));
+        }
+
+        badgeEl.textContent = rival.rank;
+        titleEl.textContent = victory ? `🏆 擊敗 ${rival.name}！` : `🥊 遭 ${rival.name} 擊倒`;
+        titleEl.className = `text-2xl md:text-3xl font-black mb-1 ${victory ? 'neon-text-cyan text-cyan-200' : 'neon-text-pink text-pink-200'}`;
+        subEl.textContent = victory ? '段位勝利已記錄！可挑戰更高段位對手或強化拳擊倍率。' : rival.weaknessHint;
+
+        document.getElementById('stat-1-label').textContent = '最高連擊';
+        document.getElementById('final-score').textContent = `${state.boxing.maxComboHits} HIT`;
+        nextBtn.textContent = state.selectedRivalId < BOXING_RIVALS.length - 1 ? '🥊 挑戰下一段位' : '🔁 回到段位 I';
+        nextBtn.classList.remove('hidden');
+    }
+
+    const totalCredits = Math.round((baseReward + missionCredits) * bonusMult);
+    const totalStars = baseStars + missionStars;
+    state.lastEarnedCredits = totalCredits;
+    state.lastEarnedStars = totalStars;
+
+    state.credits += totalCredits;
+    state.stars += totalStars;
+    safeSetStorage(STORAGE_KEYS.credits, String(state.credits));
+    safeSetStorage(STORAGE_KEYS.stars, String(state.stars));
+
+    document.getElementById('earned-credits-summary').textContent = `+${totalCredits} CR`;
+    document.getElementById('earned-stars-summary').textContent = `⭐ +${totalStars}`;
+
+    const missionSummaryList = document.getElementById('summary-missions-list');
+    missionSummaryList.innerHTML = state.missions.map(m => {
+        const cur = Math.min(m.target, Math.floor(m.current));
+        return `<li class="flex items-center justify-between ${m.done ? 'text-emerald-300 font-bold' : 'text-slate-400'}">
+            <span>${m.done ? '✅' : '▫️'} ${m.text} (${cur}/${m.target})</span>
+            <span class="font-tech text-amber-300">${m.done ? `+${m.rewardCr} CR · ⭐+${m.rewardStar}` : '未完成'}</span>
+        </li>`;
+    }).join('');
+
+    updateEconomyUI();
+    document.getElementById('game-over-modal').classList.remove('hidden');
+}
+
+// ==========================================
+// 12. 粒子、震波、浮動文字與雙重動態光影繪製
+// ==========================================
+function spawnParticles(x, y, color, count, speedMax) {
+    for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 40 + Math.random() * speedMax;
+        state.particles.push({
+            x,
+            y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 50,
+            r: 2.5 + Math.random() * 4,
+            color,
+            life: 0.35 + Math.random() * 0.35,
+            maxLife: 0.7
+        });
+    }
+}
+
+function spawnFloatingText(x, y, text, color) {
+    state.floatingTexts.push({
+        x,
+        y,
+        vy: -52,
+        text,
+        color,
+        life: 0.95,
+        maxLife: 0.95
+    });
+}
+
+function updateEffects(dt) {
+    if (state.shakeTime > 0) state.shakeTime = Math.max(0, state.shakeTime - dt);
+    if (state.flashAlpha > 0) state.flashAlpha = Math.max(0, state.flashAlpha - dt * 1.4);
+
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+        const pt = state.particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vy += 420 * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) state.particles.splice(i, 1);
+    }
+
+    for (let i = state.shockwaves.length - 1; i >= 0; i--) {
+        const sw = state.shockwaves[i];
+        sw.radius += (sw.maxRadius - sw.radius) * Math.min(1, dt * 12);
+        sw.alpha -= dt * 2.2;
+        if (sw.alpha <= 0) state.shockwaves.splice(i, 1);
+    }
+
+    for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+        const ft = state.floatingTexts[i];
+        ft.y += ft.vy * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) state.floatingTexts.splice(i, 1);
+    }
+}
+
+// 繪製角色（支援圓形/方形自訂照片、接地陰影 + 平行光投影影子、護盾與衝刺特效）
+function drawCharacterWithDualShadows(cx, feetY, size, options = {}) {
+    const {
+        groundY = getGroundY(),
+        flipX = false,
+        isBlast = false,
+        hasShield = false,
+        hitFlash = 0,
+        accentColor = '#00f3ff'
+    } = options;
+
+    const heightAboveGround = Math.max(0, groundY - feetY);
+    const heightScale = Math.max(0.28, 1 - heightAboveGround / 280);
+    const heightAlpha = Math.max(0.12, 0.52 * heightScale);
+
+    // 1. 接地陰影（隨離地高度縮小與淡化）
+    ctx.save();
+    ctx.fillStyle = `rgba(0, 0, 0, ${heightAlpha.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.ellipse(cx, groundY + 3, (size * 0.56) * heightScale, (size * 0.14) * heightScale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 2. 平行光投影影子（由左上斜射光源投射到地面）
+    ctx.save();
+    const skewX = -0.68;
+    const projH = Math.max(8, size * 0.65 * heightScale);
+    ctx.translate(cx - 10, groundY + 2);
+    ctx.transform(1, 0, skewX, 0.34, 0, 0);
+    ctx.fillStyle = `rgba(2, 6, 23, ${(0.34 * heightScale).toFixed(3)})`;
+    if (state.avatarShape === 'square') {
+        ctx.fillRect(-size * 0.5, -projH, size, projH);
+    } else {
+        ctx.beginPath();
+        ctx.arc(0, -projH * 0.5, size * 0.48, 0, Math.PI * 2);
+        ctx.fill();
+    }
+    ctx.restore();
+
+    // 3. 主角本體與自訂照片裁切
+    const centerY = feetY - size * 0.5;
+    ctx.save();
+    ctx.translate(cx, centerY);
+    if (flipX) ctx.scale(-1, 1);
+
+    if (isBlast) {
+        ctx.shadowColor = '#ff007f';
+        ctx.shadowBlur = 24;
+    } else {
+        ctx.shadowColor = accentColor;
+        ctx.shadowBlur = 12;
+    }
+
+    ctx.beginPath();
+    if (state.avatarShape === 'square') {
+        const r = 8;
+        const hs = size * 0.5;
+        ctx.roundRect(-hs, -hs, size, size, r);
+    } else {
+        ctx.arc(0, 0, size * 0.5, 0, Math.PI * 2);
+    }
+    ctx.closePath();
+    ctx.clip();
+
+    if (state.avatarReady && state.avatarImageObj.complete) {
+        ctx.drawImage(state.avatarImageObj, -size * 0.5, -size * 0.5, size, size);
+    } else {
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(-size * 0.5, -size * 0.5, size, size);
+    }
+
+    if (hitFlash > 0) {
+        ctx.fillStyle = `rgba(255, 50, 90, ${Math.min(0.65, hitFlash * 3)})`;
+        ctx.fillRect(-size * 0.5, -size * 0.5, size, size);
+    }
+    ctx.restore();
+
+    // 外框與護盾圈
+    ctx.save();
+    ctx.translate(cx, centerY);
+    ctx.strokeStyle = isBlast ? '#ff007f' : accentColor;
+    ctx.lineWidth = isBlast ? 3.5 : 2.5;
+    if (state.avatarShape === 'square') {
+        ctx.beginPath();
+        ctx.roundRect(-size * 0.5, -size * 0.5, size, size, 8);
+        ctx.stroke();
+    } else {
+        ctx.beginPath();
+        ctx.arc(0, 0, size * 0.5, 0, Math.PI * 2);
+        ctx.stroke();
+    }
+
+    if (hasShield) {
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.arc(0, 0, size * 0.64, 0, Math.PI * 2);
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+
+function drawBackgroundAndFloor() {
+    const stage = STAGES[state.selectedStageId] || STAGES[0];
+    const groundY = getGroundY();
+
+    const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    grad.addColorStop(0, stage.skyTop);
+    grad.addColorStop(0.75, stage.skyBottom);
+    grad.addColorStop(1, '#04060d');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // 遠景賽博城市輪廓
+    const offset = (state.bgScroll * 0.25) % 160;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+    for (let x = -160 - offset; x < canvas.width + 160; x += 160) {
+        const bh = 90 + ((Math.abs(Math.floor(x + state.bgScroll * 0.25)) * 37) % 90);
+        ctx.fillRect(x + 12, groundY - bh, 68, bh);
+        ctx.fillRect(x + 92, groundY - bh * 0.72, 52, bh * 0.72);
+    }
+
+    // 地面與透視網格
+    ctx.fillStyle = '#090d1a';
+    ctx.fillRect(0, groundY, canvas.width, canvas.height - groundY);
+
+    ctx.strokeStyle = stage.accent;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(0, groundY);
+    ctx.lineTo(canvas.width, groundY);
+    ctx.stroke();
+
+    const gridStep = 48;
+    const gOff = state.bgScroll % gridStep;
+    ctx.strokeStyle = stage.gridColor;
+    ctx.lineWidth = 1;
+    for (let x = -gOff; x < canvas.width + gridStep; x += gridStep) {
+        ctx.beginPath();
+        ctx.moveTo(x, groundY);
+        ctx.lineTo(x - 36, canvas.height);
+        ctx.stroke();
+    }
+}
+
+function drawRunnerScene() {
+    const p = state.player;
+    const groundY = getGroundY();
+
+    // 浮空平台
+    for (const plat of state.platforms) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+        ctx.strokeStyle = '#00f3ff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(plat.x, plat.y, plat.w, plat.h, 6);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    // 共鳴核心
+    for (const c of state.cores) {
+        ctx.save();
+        ctx.fillStyle = c.highValue ? '#fbbf24' : '#00f3ff';
+        ctx.shadowColor = c.highValue ? '#fbbf24' : '#00f3ff';
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    // 道具
+    for (const pw of state.powerups) {
+        const color = pw.type === 'SHIELD' ? '#38bdf8' : pw.type === 'MAGNET' ? '#c084fc' : '#34d399';
+        const icon = pw.type === 'SHIELD' ? '🛡️' : pw.type === 'MAGNET' ? '🧲' : '⏳';
+        ctx.save();
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(pw.x, pw.y, pw.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.font = '14px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(icon, pw.x, pw.y + 1);
+        ctx.restore();
+    }
+
+    // 障礙物
+    for (const obs of state.obstacles) {
+        if (obs.broken) continue;
+        ctx.save();
+        if (obs.type === 'SPIKE') {
+            ctx.fillStyle = '#f43f5e';
+            ctx.beginPath();
+            ctx.moveTo(obs.x, obs.y + obs.h);
+            ctx.lineTo(obs.x + obs.w * 0.5, obs.y);
+            ctx.lineTo(obs.x + obs.w, obs.y + obs.h);
+            ctx.closePath();
+            ctx.fill();
+        } else if (obs.type === 'CRYSTAL') {
+            ctx.fillStyle = 'rgba(255, 0, 127, 0.35)';
+            ctx.strokeStyle = '#ff007f';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.roundRect(obs.x, obs.y, obs.w, obs.h, 8);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#ffd1e8';
+            ctx.font = 'bold 10px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('破晶', obs.x + obs.w * 0.5, obs.y + obs.h * 0.55);
+        } else {
+            ctx.fillStyle = '#7e22ce';
+            ctx.strokeStyle = '#e879f9';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(obs.x, obs.y, obs.w, obs.h, 10);
+            ctx.fill();
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
+
+    // 殘影
+    for (const tr of p.trail) {
+        if (tr.alpha <= 0.03) continue;
+        ctx.save();
+        ctx.globalAlpha = tr.alpha * 0.55;
+        ctx.fillStyle = p.isSonicBlast ? '#ff007f' : '#00f3ff';
+        ctx.beginPath();
+        ctx.arc(tr.x, tr.y - tr.size * 0.5, tr.size * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    // 主角與雙重動態影子
+    drawCharacterWithDualShadows(p.x, p.y, state.avatarSize, {
+        groundY,
+        isBlast: p.isSonicBlast,
+        hasShield: p.shieldCharges > 0,
+        hitFlash: 0,
+        accentColor: '#00f3ff'
+    });
+}
+
+function drawBoxingScene() {
+    const b = state.boxing;
+    const rival = BOXING_RIVALS[state.selectedRivalId] || BOXING_RIVALS[0];
+    const groundY = getGroundY();
+
+    // 擂台光束與中央分隔線
+    ctx.save();
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+    ctx.setLineDash([8, 8]);
+    ctx.beginPath();
+    ctx.moveTo(canvas.width * 0.5, groundY - 190);
+    ctx.lineTo(canvas.width * 0.5, groundY);
+    ctx.stroke();
+    ctx.restore();
+
+    // 玩家格鬥家 + 雙重影子 + 拳套
+    drawCharacterWithDualShadows(b.playerX, groundY, state.avatarSize + 6, {
+        groundY,
+        isBlast: b.playerPunchType === 'SONIC' && b.playerPunchAnim > 0,
+        hasShield: b.playerGuard,
+        hitFlash: b.playerHitFlash,
+        accentColor: b.playerSweetSpotHit && b.playerPunchAnim > 0 ? '#fbbf24' : '#00f3ff'
+    });
+
+    const punchReach = b.playerPunchAnim > 0 ? (b.playerPunchType === 'SONIC' ? 56 : 38) : 14;
+    ctx.save();
+    ctx.fillStyle = b.playerSweetSpotHit ? '#fbbf24' : '#00f3ff';
+    ctx.beginPath();
+    ctx.arc(b.playerX + punchReach, groundY - 36, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 敵方格鬥家 + 雙重影子 + 前搖/暈眩提示
+    drawCharacterWithDualShadows(b.enemyX, groundY, 52, {
+        groundY,
+        flipX: true,
+        isBlast: b.enemyState === 'STRIKE',
+        hasShield: false,
+        hitFlash: b.enemyHitFlash,
+        accentColor: b.enemyStunnedTimer > 0 ? '#fbbf24' : rival.themeColor
+    });
+
+    const enemyGloveX = b.enemyPunchAnim > 0 ? b.enemyX - 44 : b.enemyX - 14;
+    ctx.save();
+    ctx.fillStyle = rival.themeColor;
+    ctx.beginPath();
+    ctx.arc(enemyGloveX, groundY - 36, 13, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (b.enemyState === 'TELEGRAPH') {
+        ctx.strokeStyle = '#f43f5e';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(b.enemyX, groundY - 62, 20, 0, Math.PI * 2);
+        ctx.stroke();
+    } else if (b.enemyStunnedTimer > 0) {
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = 'bold 13px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('💫 STUNNED', b.enemyX, groundY - 78);
+    }
+    ctx.restore();
+}
+
+function renderFrame() {
+    ctx.save();
+    if (state.shakeTime > 0) {
+        const dx = (Math.random() - 0.5) * state.shakeIntensity * 2;
+        const dy = (Math.random() - 0.5) * state.shakeIntensity * 2;
+        ctx.translate(dx, dy);
+    }
+
+    drawBackgroundAndFloor();
+    if (state.mode === 'BOXING') {
+        drawBoxingScene();
+    } else {
+        drawRunnerScene();
+    }
+
+    // 震波
+    for (const sw of state.shockwaves) {
+        ctx.save();
+        ctx.strokeStyle = sw.color;
+        ctx.globalAlpha = Math.max(0, sw.alpha);
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    // 粒子
+    for (const pt of state.particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    // 浮動文字
+    for (const ft of state.floatingTexts) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+        ctx.fillStyle = ft.color;
+        ctx.font = '900 13px "Noto Sans TC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+    }
+
+    if (state.flashAlpha > 0) {
+        ctx.fillStyle = state.flashColor;
+        ctx.globalAlpha = state.flashAlpha;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.globalAlpha = 1;
+    }
+
+    ctx.restore();
+}
+
+// ==========================================
+// 13. HUD 同步與主迴圈
+// ==========================================
+function updateHUD() {
+    const stage = STAGES[state.selectedStageId] || STAGES[0];
+    document.getElementById('score-display').textContent = String(Math.floor(state.score));
+    document.getElementById('combo-display').textContent = `x${state.combo}`;
+    document.getElementById('energy-text').textContent = `${Math.round(state.energy)}%`;
+    document.getElementById('energy-bar').style.width = `${Math.min(100, state.energy)}%`;
+
+    const pct = Math.min(100, Math.round((state.score / Math.max(1, stage.targetScore)) * 100));
+    document.getElementById('stage-progress-label').textContent = `${stage.code} 目標 ${stage.targetScore} 分`;
+    document.getElementById('stage-progress-pct').textContent = `${pct}%`;
+    document.getElementById('stage-progress-bar').style.width = `${pct}%`;
+
+    const badges = [];
+    if (state.player.shieldCharges > 0) {
+        badges.push(`<span class="px-2 py-0.5 rounded bg-sky-500/20 border border-sky-400/50 text-[10px] font-bold text-sky-200">🛡️ x${state.player.shieldCharges}</span>`);
+    }
+    if (state.player.magnetTimer > 0) {
+        badges.push(`<span class="px-2 py-0.5 rounded bg-purple-500/20 border border-purple-400/50 text-[10px] font-bold text-purple-200">🧲 ${state.player.magnetTimer.toFixed(1)}s</span>`);
+    }
+    if (state.player.slowmoTimer > 0) {
+        badges.push(`<span class="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/50 text-[10px] font-bold text-emerald-200">⏳ ${state.player.slowmoTimer.toFixed(1)}s</span>`);
+    }
+    if (state.overdriveCharge >= 100) {
+        badges.push(`<span class="px-2 py-0.5 rounded bg-amber-500/25 border border-amber-300 text-[10px] font-black text-amber-200 animate-pulse">💥 音爆就緒</span>`);
+    }
+    document.getElementById('powerup-badges').innerHTML = badges.join('');
+
+    const b = state.boxing;
+    const rival = BOXING_RIVALS[state.selectedRivalId] || BOXING_RIVALS[0];
+    document.getElementById('boxer-rank-badge').textContent = rival.rank;
+    document.getElementById('boxer-enemy-name').textContent = b.enemyName;
+    document.getElementById('boxer-player-hp-text').textContent = `${Math.ceil(b.playerHp)} / ${b.playerMaxHp}`;
+    document.getElementById('boxer-enemy-hp-text').textContent = `${Math.ceil(b.enemyHp)} / ${b.enemyMaxHp}`;
+    document.getElementById('boxer-player-hp-bar').style.width = `${Math.max(0, (b.playerHp / b.playerMaxHp) * 100)}%`;
+    document.getElementById('boxer-enemy-hp-bar').style.width = `${Math.max(0, (b.enemyHp / b.enemyMaxHp) * 100)}%`;
+
+    const staggerPct = Math.min(100, Math.round((b.enemyStagger / Math.max(1, b.enemyStaggerMax)) * 100));
+    document.getElementById('boxer-enemy-stagger-text').textContent = `${staggerPct}%`;
+    document.getElementById('boxer-enemy-stagger-bar').style.width = `${staggerPct}%`;
+
+    const resPct = Math.min(100, Math.round(b.resonanceCharge));
+    document.getElementById('boxer-resonance-text').textContent = `${resPct}%`;
+    document.getElementById('boxer-resonance-bar').style.width = `${resPct}%`;
+    document.getElementById('boxer-combo-badge').textContent = `${b.comboHits} HIT`;
+}
+
+function gameLoop(now) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - state.lastFrameTime) / 1000));
+    state.lastFrameTime = now;
+
+    updateVolumeMeter(dt);
+    updateEffects(dt);
+
+    if (state.phase === 'PLAYING') {
+        if (state.mode === 'BOXING') {
+            updateBoxing(dt);
+        } else {
+            updateRunner(dt);
+        }
+    } else {
+        // 大廳或結算畫面時仍維持背景微捲動，畫面生動不死板
+        state.bgScroll += 65 * dt;
+    }
+
+    renderFrame();
+    updateHUD();
+    requestAnimationFrame(gameLoop);
+}
+
+// ==========================================
+// 14. 事件綁定、鍵盤/觸控備援與自訂照片設定
+// ==========================================
+function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    state.player.groundY = getGroundY();
+    if (state.player.grounded) {
+        state.player.y = state.player.groundY;
+    }
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+// 收音門檻滑桿與視覺標記同步
+const sensSlider = document.getElementById('sensitivity-slider');
+function syncSensitivityMarkers() {
+    const v = parseInt(sensSlider.value, 10) || 42;
+    state.sensitivityThreshold = v;
+    const walkPct = Math.max(6, Math.min(35, v * 0.34));
+    const jumpPct = Math.max(15, Math.min(68, v));
+    const blastPct = Math.max(45, Math.min(92, v * 1.65));
+    document.getElementById('walk-marker').style.left = `${walkPct}%`;
+    document.getElementById('jump-marker').style.left = `${jumpPct}%`;
+    document.getElementById('blast-marker').style.left = `${blastPct}%`;
+}
+sensSlider.addEventListener('input', syncSensitivityMarkers);
+syncSensitivityMarkers();
+
+// 關卡自動進 Boss 戰開關（預設關閉）
+const autoBossToggle = document.getElementById('auto-boss-toggle');
+const autoBossDot = document.getElementById('auto-boss-dot');
+const autoBossLabel = document.getElementById('auto-boss-label');
+function syncAutoBossUI() {
+    autoBossToggle.checked = state.autoBossEnabled;
+    autoBossLabel.textContent = state.autoBossEnabled ? '開啟' : '關閉';
+    autoBossLabel.className = `ml-2 text-xs font-bold ${state.autoBossEnabled ? 'text-pink-400' : 'text-slate-400'}`;
+    autoBossDot.style.transform = state.autoBossEnabled ? 'translateX(20px)' : 'translateX(0px)';
+    safeSetStorage(STORAGE_KEYS.autoBoss, state.autoBossEnabled ? '1' : '0');
+}
+autoBossToggle.addEventListener('change', () => {
+    state.autoBossEnabled = autoBossToggle.checked;
+    syncAutoBossUI();
+});
+syncAutoBossUI();
+
+// 靜音切換
+const muteBtn = document.getElementById('btn-toggle-mute-hud');
+function syncMuteBtn() {
+    muteBtn.textContent = SoundFX.muted ? '🔇' : '🔊';
+}
+muteBtn.addEventListener('click', () => {
+    SoundFX.muted = !SoundFX.muted;
+    safeSetStorage(STORAGE_KEYS.muted, SoundFX.muted ? '1' : '0');
+    syncMuteBtn();
+});
+syncMuteBtn();
+
+// 開始與切換按鈕
+document.getElementById('btn-select-mode-runner').addEventListener('click', () => {
+    state.mode = 'RUNNER';
+    generateRoundMissions('RUNNER');
+    syncModeHUDVisibility();
+});
+document.getElementById('btn-select-mode-boxing').addEventListener('click', () => {
+    state.mode = 'BOXING';
+    generateRoundMissions('BOXING');
+    syncModeHUDVisibility();
+});
+
+document.getElementById('start-btn').addEventListener('click', async () => {
+    await initMicrophone();
+    switchGameMode(state.mode, { autoStart: true });
+});
+
+document.getElementById('demo-start-btn').addEventListener('click', () => {
+    switchGameMode(state.mode, { autoStart: true });
+    showToast('已進入鍵盤/測試模式（空白鍵/點擊出招或跳躍，大喊或按 Shift 可發動高威力招式）');
+});
+
+document.getElementById('btn-toggle-mode-hud').addEventListener('click', () => {
+    const nextMode = state.mode === 'BOXING' ? 'RUNNER' : 'BOXING';
+    switchGameMode(nextMode, { autoStart: true });
+});
+
+document.getElementById('btn-exit-boxing').addEventListener('click', exitBoxingToRunner);
+document.getElementById('btn-boxer-rematch').addEventListener('click', () => {
+    switchGameMode('BOXING', { autoStart: true });
+});
+document.getElementById('btn-open-menu-hud').addEventListener('click', returnToLobby);
+document.getElementById('btn-overdrive-blast').addEventListener('click', triggerOverdriveShockwave);
+
+// 聲能升級面板按鈕
+document.getElementById('btn-open-upgrade-hud').addEventListener('click', openUpgradeModal);
+document.getElementById('btn-open-upgrade-lobby').addEventListener('click', openUpgradeModal);
+document.getElementById('summary-upgrade-btn').addEventListener('click', openUpgradeModal);
+document.getElementById('btn-close-upgrade').addEventListener('click', closeUpgradeModal);
+
+// 結算畫面按鈕
+document.getElementById('restart-btn').addEventListener('click', () => {
+    switchGameMode(state.mode, { autoStart: true });
+});
+
+document.getElementById('next-goal-btn').addEventListener('click', () => {
+    if (state.mode === 'RUNNER') {
+        state.selectedStageId = (state.selectedStageId + 1) % STAGES.length;
+        switchGameMode('RUNNER', { autoStart: true });
+    } else {
+        state.selectedRivalId = (state.selectedRivalId + 1) % BOXING_RIVALS.length;
+        switchGameMode('BOXING', { autoStart: true });
+    }
+});
+
+document.getElementById('summary-lobby-btn').addEventListener('click', returnToLobby);
+
+// 自訂照片上傳、形狀與大小
+const fileInput = document.getElementById('avatar-file-input');
+const dropzone = document.getElementById('avatar-dropzone');
+const sizeSlider = document.getElementById('avatar-size-slider');
+
+function syncAvatarAppearanceUI() {
+    const isSquare = state.avatarShape === 'square';
+    const radiusClass = isSquare ? 'rounded-xl' : 'rounded-full';
+    document.getElementById('preview-avatar-img').className =
+        `w-16 h-16 ${radiusClass} object-cover border-2 border-cyan-400 shadow-[0_0_15px_rgba(0,243,255,0.4)] bg-slate-900`;
+    document.getElementById('hud-avatar-thumb').className =
+        `w-6 h-6 ${radiusClass} object-cover border border-cyan-400 bg-slate-800`;
+    document.getElementById('preview-shape-badge').textContent = isSquare ? '方形' : '圓形';
+
+    sizeSlider.value = String(state.avatarSize);
+    document.getElementById('avatar-size-value').textContent = `${state.avatarSize}px`;
+    state.player.width = state.avatarSize;
+    state.player.height = state.avatarSize;
+}
+
+function handleUploadedImageFile(file) {
+    if (!file || !file.type.startsWith('image/')) {
+        showToast('請選擇 JPG、PNG、GIF 或 WebP 圖片檔案');
+        return;
+    }
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+            // 壓縮至最長邊 192px 以確保 localStorage 穩定保存
+            const maxDim = 192;
+            const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+            const w = Math.max(32, Math.round((img.width || 128) * scale));
+            const h = Math.max(32, Math.round((img.height || 128) * scale));
+            const off = document.createElement('canvas');
+            off.width = w;
+            off.height = h;
+            const octx = off.getContext('2d');
+            octx.drawImage(img, 0, 0, w, h);
+            const dataUrl = off.toDataURL('image/jpeg', 0.84);
+            applyAvatarSource(dataUrl);
+            showToast('已更新專屬主角照片！');
+        };
+        img.src = String(ev.target.result || '');
+    };
+    reader.readAsDataURL(file);
+}
+
+document.getElementById('btn-upload-photo').addEventListener('click', () => fileInput.click());
+document.getElementById('btn-open-avatar-hud').addEventListener('click', () => {
+    document.getElementById('start-modal').classList.remove('hidden');
+});
+
+fileInput.addEventListener('change', (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (f) handleUploadedImageFile(f);
+    e.target.value = '';
+});
+
+['dragenter', 'dragover'].forEach(evtName => {
+    dropzone.addEventListener(evtName, (e) => {
+        e.preventDefault();
+        dropzone.classList.add('drop-active');
+    });
+});
+['dragleave', 'drop'].forEach(evtName => {
+    dropzone.addEventListener(evtName, (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('drop-active');
+    });
+});
+dropzone.addEventListener('drop', (e) => {
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) handleUploadedImageFile(f);
+});
+
+document.getElementById('btn-toggle-shape').addEventListener('click', () => {
+    state.avatarShape = state.avatarShape === 'circle' ? 'square' : 'circle';
+    safeSetStorage(STORAGE_KEYS.avatarShape, state.avatarShape);
+    syncAvatarAppearanceUI();
+});
+
+sizeSlider.addEventListener('input', () => {
+    state.avatarSize = parseInt(sizeSlider.value, 10) || 44;
+    safeSetStorage(STORAGE_KEYS.avatarSize, String(state.avatarSize));
+    syncAvatarAppearanceUI();
+});
+
+document.querySelectorAll('.preset-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        const type = btn.getAttribute('data-preset') || 'bot';
+        applyAvatarSource(createPresetSvgDataUrl(type));
+    });
+});
+syncAvatarAppearanceUI();
+
+// 拳擊觸控/滑鼠輔助按鈕
+document.getElementById('btn-touch-dodge-l').addEventListener('click', () => triggerBoxingDodge(-1));
+document.getElementById('btn-touch-dodge-r').addEventListener('click', () => triggerBoxingDodge(1));
+const guardBtn = document.getElementById('btn-touch-guard');
+guardBtn.addEventListener('mousedown', () => { state.boxing.playerGuard = true; });
+guardBtn.addEventListener('mouseup', () => { state.boxing.playerGuard = false; });
+guardBtn.addEventListener('mouseleave', () => { state.boxing.playerGuard = false; });
+guardBtn.addEventListener('touchstart', (e) => { e.preventDefault(); state.boxing.playerGuard = true; }, { passive: false });
+guardBtn.addEventListener('touchend', () => { state.boxing.playerGuard = false; });
+
+document.getElementById('btn-touch-jab').addEventListener('click', () => {
+    state.manualBoostVolume = Math.max(state.manualBoostVolume, 34);
+    executePlayerPunch('JAB');
+});
+document.getElementById('btn-touch-hook').addEventListener('click', () => {
+    state.manualBoostVolume = Math.max(state.manualBoostVolume, 64);
+    executePlayerPunch('HOOK');
+});
+document.getElementById('btn-touch-sonic').addEventListener('click', () => {
+    state.manualBoostVolume = Math.max(state.manualBoostVolume, 86);
+    executePlayerPunch('SONIC');
+});
+
+// 畫布點擊與鍵盤控制（包含 Escape 隨時退出拳擊對戰）
+canvas.addEventListener('pointerdown', (e) => {
+    if (state.phase !== 'PLAYING') return;
+    if (e.button === 2) {
+        if (state.mode === 'RUNNER') {
+            state.manualBoostVolume = Math.max(state.manualBoostVolume, 85);
+            triggerSonicBlast();
+        }
+        return;
+    }
+    if (state.mode === 'RUNNER') {
+        state.manualBoostVolume = Math.max(state.manualBoostVolume, 52);
+        triggerJump();
+    } else {
+        state.manualBoostVolume = Math.max(state.manualBoostVolume, 65);
+        executePlayerPunch(null);
+    }
+});
+
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        if (!document.getElementById('upgrade-modal').classList.contains('hidden')) {
+            closeUpgradeModal();
+            return;
+        }
+        if (state.mode === 'BOXING' && state.phase === 'PLAYING') {
+            exitBoxingToRunner();
+            return;
+        }
+    }
+
+    if (state.phase !== 'PLAYING') return;
+
+    if (state.mode === 'RUNNER') {
+        if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+            e.preventDefault();
+            state.manualBoostVolume = Math.max(state.manualBoostVolume, 55);
+            triggerJump();
+        } else if (e.shiftKey || e.code === 'KeyD' || e.code === 'ArrowRight') {
+            state.manualBoostVolume = Math.max(state.manualBoostVolume, 86);
+            triggerSonicBlast();
+        } else if (e.code === 'KeyB') {
+            triggerOverdriveShockwave();
+        }
+    } else {
+        if (e.code === 'KeyA' || e.code === 'ArrowLeft') {
+            triggerBoxingDodge(-1);
+        } else if (e.code === 'KeyD' || e.code === 'ArrowRight') {
+            triggerBoxingDodge(1);
+        } else if (e.code === 'KeyS' || e.code === 'ArrowDown') {
+            state.boxing.playerGuard = true;
+        } else if (e.code === 'KeyJ') {
+            state.manualBoostVolume = Math.max(state.manualBoostVolume, 35);
+            executePlayerPunch('JAB');
+        } else if (e.code === 'KeyK' || e.code === 'Space') {
+            e.preventDefault();
+            state.manualBoostVolume = Math.max(state.manualBoostVolume, 65);
+            executePlayerPunch('HOOK');
+        } else if (e.code === 'KeyL' || e.shiftKey) {
+            state.manualBoostVolume = Math.max(state.manualBoostVolume, 88);
+            executePlayerPunch('SONIC');
+        }
+    }
+});
+
+window.addEventListener('keyup', (e) => {
+    if (e.code === 'KeyS' || e.code === 'ArrowDown') {
+        state.boxing.playerGuard = false;
+    }
+});
+
+// 初始化預設任務與主迴圈
+generateRoundMissions(state.mode);
+syncModeHUDVisibility();
+requestAnimationFrame(gameLoop);
+</script>
+</body>
+</html>
